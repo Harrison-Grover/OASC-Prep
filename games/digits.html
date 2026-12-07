@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="common.css"></head>
+<body><main>
+<div class="card" id="setup">
+  <h2>Digit Recognition</h2>
+  <p>A string of digits is shown for a few seconds, then hidden. Answer the question about it within 10 seconds. The strings get longer as you go.</p>
+  <div class="row"><label>Display time <select id="disp"><option value="10" selected>10 s</option><option value="6">6 s (harder)</option></select></label>
+  <label>Rounds <select id="rounds"><option value="5">5</option><option value="10" selected>10</option><option value="15">15</option></select></label>
+  <button id="go">Start</button></div>
+  <p class="muted"><b>Technique to test:</b> chunk the string into groups of 3–4, and keep a running tally of repeated digits as you read. This advice comes from commercial guides and is <i>[COMMERCIAL]</i>. Chunking as a way to extend short-term memory is a long-standing finding in cognitive psychology <i>[ACADEMIC: Miller 1956; Cowan 2001]</i>.</p>
+  <h3>Recent sessions</h3><div id="hist"></div>
+</div>
+<div class="card center" id="play" hidden>
+  <div class="hud"><span>Round <b id="r"></b></span><span>Correct <b id="s">0</b></span><span>Time <b id="t"></b></span></div>
+  <p class="big" id="str" style="letter-spacing:.3em;font-size:2.4rem;min-height:3rem"></p>
+  <p id="q" style="font-size:1.2rem"></p>
+  <div class="options" id="opts"></div>
+  <p id="fb"></p>
+</div>
+<div class="card" id="done" hidden></div>
+</main>
+<script src="common.js"></script>
+<script>
+OASC.mount({
+  title: 'Digit Recognition',
+  about: `<p>Trains short-term memory for number strings. The official CBAT notes for guidance list a Digit Recognition module. Commercial descriptions say a string is shown for 10 s, then a question is asked (e.g. "how many 7s?") with 10 s to answer, and strings grow from about 6 to 14 digits.</p>`,
+  sources: [
+    'research/002 §2: Digit Recognition named in RAF CBAT notes for guidance (2015, via summary) [OFFICIAL]; format from cbatready.com [COMMERCIAL]',
+    'Miller (1956) Psychological Review 63(2); Cowan (2001) Behavioral and Brain Sciences 24, 87–114: limits of short-term memory and chunking [ACADEMIC]'
+  ]
+});
+const $ = id => document.getElementById(id);
+const {rint, pick, shuffle} = OASC;
+OASC.historyTable('digits', $('hist'), r => `${r.score}/${r.detail.rounds} · max length ${r.detail.maxLen}`);
+
+function question(s){
+  const digits = s.split('');
+  const types = ['count','count','last','first','missing','sum3'];
+  const ty = pick(types);
+  if (ty==='count'){ const d = pick(digits); const a = digits.filter(x=>x===d).length; return {q:`How many times did <b>${d}</b> appear?`, a, opts: numOpts(a)}; }
+  if (ty==='last'){ const a = s.slice(-3); return {q:'What were the <b>last three</b> digits?', a, opts: decoys(a)}; }
+  if (ty==='first'){ const a = s.slice(0,3); return {q:'What were the <b>first three</b> digits?', a, opts: decoys(a)}; }
+  if (ty==='missing'){ const absent = '0123456789'.split('').filter(d=>!digits.includes(d)); if (!absent.length) return question(s);
+    const a = pick(absent); const present = shuffle([...new Set(digits)]).slice(0,3); return {q:'Which digit did <b>not</b> appear?', a, opts: shuffle([a, ...present])}; }
+  const a = digits.slice(0,3).reduce((t,d)=>t+ +d,0); return {q:'What is the <b>sum of the first three</b> digits?', a, opts: numOpts(a)};
+}
+function numOpts(a){ const set = new Set([a]); for (const d of shuffle([1,-1,2,-2,3])) if (set.size<4 && a+d>=0) set.add(a+d); return shuffle([...set]); }
+function decoys(a){ const set = new Set([a]); while (set.size<4){ const arr=a.split(''); const i=rint(0,2); arr[i]=String((+arr[i]+rint(1,9))%10); if (Math.random()<.4) [arr[0],arr[1]]=[arr[1],arr[0]]; set.add(arr.join('')); } return shuffle([...set]); }
+
+let round, total, ok, len, maxLen, cleanup, timer;
+async function play(){
+  if (round >= total) return finish();
+  round++; $('r').textContent = `${round}/${total}`; $('opts').innerHTML=''; $('q').textContent=''; $('fb').textContent='';
+  const s = Array.from({length:len}, ()=>rint(0,9)).join('');
+  $('str').textContent = s.replace(/(\d{3})(?=\d)/g,'$1 ');
+  timer = OASC.countdown(+$('disp').value, t=>$('t').textContent=t.toFixed(1), ()=>{
+    $('str').textContent = '• • •';
+    const Q = question(s); $('q').innerHTML = Q.q;
+    let answered = false;
+    const qt = OASC.countdown(10, t=>$('t').textContent=t.toFixed(1), ()=>{ if(!answered){ answered=true; cleanup&&cleanup(); $('fb').innerHTML=`<span class="bad">Time.</span> String was ${s}; answer ${Q.a}`; len=Math.max(5,len-1); setTimeout(play,1800);} });
+    cleanup = OASC.choices($('opts'), Q.opts.map(o=>({label:String(o), correct:String(o)===String(Q.a)})), good=>{
+      if (answered) return; answered=true; qt.stop(); cleanup();
+      if (good){ ok++; len=Math.min(16,len+1); maxLen=Math.max(maxLen,len); $('fb').innerHTML='<span class="good">✔</span>'; }
+      else { len=Math.max(5,len-1); $('fb').innerHTML=`<span class="bad">✘</span> String was <b>${s}</b>`; }
+      $('s').textContent=ok; setTimeout(play, good?600:1800);
+    });
+  });
+}
+function finish(){
+  $('play').hidden=true; OASC.record('digits',{score:ok, accuracy:OASC.pct(ok,total), detail:{rounds:total, maxLen}});
+  $('done').hidden=false; $('done').innerHTML=`<h2>Done</h2><p class="big">${ok}/${total}</p><p>Longest string reached: ${maxLen} digits</p><button onclick="location.reload()">Again</button>`;
+}
+$('go').onclick=()=>{ round=0; ok=0; len=6; maxLen=6; total=+$('rounds').value; $('setup').hidden=true; $('play').hidden=false; play(); };
+</script></body></html>

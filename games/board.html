@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="common.css"></head>
+<body><main>
+<div class="card" id="setup">
+  <h2>Interview &amp; Group Discussion trainer</h2>
+  <div class="row">
+    <button id="iv">Interview question drill</button>
+    <button id="gd" class="secondary">Group discussion topic</button>
+    <button id="sb" class="secondary">My STAR story bank</button>
+  </div>
+  <p class="muted">Practise out loud, ideally recording yourself on your phone. Speaking answers trains delivery. Writing alone does not.</p>
+  <h3>Recent sessions</h3><div id="hist"></div>
+</div>
+<div class="card" id="stage" hidden></div>
+</main>
+<script src="common.js"></script>
+<script>
+OASC.mount({
+  title: 'Interview & Group Discussion',
+  about: `<p><b>Interview:</b> about 30–45 min with two officers. It covers past achievements, motivation, knowledge of the RAF and your branch, and current affairs. Expect pushback. The filter interview includes a mandatory question about taking life. Prep sites recommend STAR answers.</p>
+  <p><b>Group discussion:</b> a syndicate of about 4–8 discusses general or controversial topics for about 5 min each. Assessors look at communication, listening, influence and teamwork. Research shows speaking time drives perceived leadership. But assessors are warned against rewarding domination, so practise <i>visible, useful</i> contributions.</p>`,
+  sources: [
+    'research/003 §A, §D: question and topic lists (jobtestprep 2026; how2become 2020/2024; Halldale 2022) [COMMERCIAL]',
+    'MacLaren et al. (2020) Leadership Quarterly 31(5) 101409, "babble hypothesis" [ACADEMIC]',
+    'Arthur et al. (2003) Personnel Psychology 56(1): assessment-centre dimensions [ACADEMIC]'
+  ]
+});
+const $ = id => document.getElementById(id);
+const {pick, shuffle} = OASC;
+OASC.historyTable('board', $('hist'), r => `${r.detail.mode}: ${r.detail.item} · self ${r.score}/${r.detail.max}`);
+
+// Each question carries its source tag (see research/003 §D)
+const Q = [
+  ['Why the RAF, and not the Royal Navy or the Army?','Motivation','how2become 2020'],
+  ['Why this branch? What does its training and career path look like?','Motivation / knowledge','jobtestprep 2026'],
+  ['What contact have you had with the RAF so far?','Motivation','how2become 2020'],
+  ['What do you think will be the hardest part of Initial Officer Training, and how will you cope?','Resilience','how2become 2020'],
+  ['What makes a good team player? Give an example from your own experience.','Teamwork','jobtestprep 2026'],
+  ['Tell us about a time you led a team. What went well, and what would you do differently?','Leadership','jobtestprep 2026 (achievements section)'],
+  ['What is the role of modern air power, including in peacekeeping?','Military awareness','jobtestprep 2026'],
+  ['Give us a news story from each of three continents, and why it matters to the UK.','Current affairs','how2become 2020'],
+  ['What do you know about RAF history?','Knowledge','how2become 2020'],
+  ['Name some current RAF aircraft types and their roles.','Knowledge','how2become 2020'],
+  ['Where are the main RAF stations, at home and overseas?','Knowledge','how2become 2020'],
+  ['Are you prepared to take the life of an enemy, and to be put in harm\'s way yourself?','Commitment','jobtestprep 2026; Halldale 2022 (mandatory warfare question)'],
+  ['How old were you yesterday, in years, months and days?','Mental agility','jobtestprep 2026'],
+  ['Tell us about a setback or failure, and what you learned from it.','Resilience','jobtestprep 2026 (confidence & resilience competency)'],
+  ['Describe a time you had to persuade people who disagreed with you.','Influence','jobtestprep 2026 (influence competency)'],
+  ['Tell us about a time you showed integrity when it was difficult.','Integrity','how2become 2020 (integrity competency)']
+];
+const TOPICS = [
+  ['Would a universal basic income solve poverty, or cause stagnation?','how2become 2024'],
+  ['Is capital punishment ever justified?','how2become 2024'],
+  ['Should the UK increase defence spending at the expense of other public services?','original, current-affairs style [UNVERIFIED as an actual OASC topic]'],
+  ['Should social media platforms be legally responsible for the content they host?','original [UNVERIFIED]'],
+  ['Should national service be reintroduced in the UK?','original [UNVERIFIED]'],
+  ['Is it right for the armed forces to be used for domestic emergencies such as floods or strikes?','original [UNVERIFIED]'],
+  ['Should autonomous weapons be banned?','original [UNVERIFIED]']
+];
+const COMP = ['Leadership','Teamwork','Resilience','Influence','Communication','Problem solving','Integrity','Motivation'];
+const store = { get:()=>JSON.parse(localStorage.getItem('oascprep.stars')||'[]'), set:v=>localStorage.setItem('oascprep.stars',JSON.stringify(v)) };
+let timer;
+const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"}[c]));
+const show = h => { $('setup').hidden=true; $('stage').hidden=false; $('stage').innerHTML=h + '<p><button class="secondary" onclick="location.reload()">Back</button></p>'; };
+
+$('iv').onclick = () => {
+  const [q,comp,src] = pick(Q);
+  const stories = store.get().filter(s=>s.comp===comp);
+  show(`<div class="hud"><span>Think <b id="t1">0:20</b></span><span>Answer <b id="t2">2:00</b></span></div>
+  <p class="big" style="font-size:1.4rem">"${q}"</p><p class="muted">Competency: ${comp} · source: ${src}</p>
+  ${stories.length?`<details class="info"><summary>Your stories for ${comp} (${stories.length})</summary>${stories.map(s=>`<p><b>${esc(s.title)}</b>: ${esc(s.s)} / ${esc(s.a)} / ${esc(s.r)}</p>`).join('')}</details>`:''}
+  <p class="muted"><b>STAR:</b> Situation (brief) → Task → <b>Action (what <i>you</i> did, using "I")</b> → Result (with a number if possible) → what you learned.</p>
+  <div id="chk" hidden><h3>Self-check</h3>${['Answered the actual question','Used a specific example, not a hypothetical','Spent most of the time on my own actions','Gave a clear result','Finished within 2 minutes','Ready for "Why?" or "What would you do differently?"'].map(c=>`<label style="display:block"><input type="checkbox" class="ck"> ${c}</label>`).join('')}<button id="save">Save</button></div>`);
+  const t1 = OASC.countdown(20, s=>$('t1').textContent=OASC.fmtTime(s), ()=>{
+    timer = OASC.countdown(120, s=>$('t2').textContent=OASC.fmtTime(s), ()=>{ $('chk').hidden=false; });
+    $('chk').hidden=false; });
+  document.addEventListener('click', e=>{ if(e.target.id==='save'){ const n=[...document.querySelectorAll('.ck')].filter(c=>c.checked).length; OASC.record('board',{score:n, detail:{mode:'Interview', item:comp, max:6}}); location.reload(); } });
+};
+$('gd').onclick = () => {
+  const [t,src] = pick(TOPICS);
+  show(`<div class="hud"><span>Prep <b id="t1">1:00</b></span><span>Discuss <b id="t2">5:00</b></span></div>
+  <p class="big" style="font-size:1.4rem">"${t}"</p><p class="muted">Source: ${src}</p>
+  <h3>Plan (60 s)</h3><p class="muted">1. Define the question → 2. one argument for and one against, each with evidence → 3. your position → 4. a question to bring others in → 5. a closing summary line.<br><i>A training heuristic [UNVERIFIED]. The behaviours it targets are the assessed GD qualities in research/003 §A.</i></p>
+  <h3>Behaviours to show</h3><ul class="muted"><li>Speak early. Being seen to contribute matters [MacLaren 2020].</li><li>Build on others by name ("Building on Sam's point…").</li><li>Bring in a quiet member.</li><li>Change your mind if given good evidence, and say so.</li><li>Summarise the group's position near the end.</li></ul>
+  <div id="chk" hidden><h3>Self-check (with a group, or alone talking through both sides)</h3>${['Made a point in the first minute','Used evidence or an example','Built on someone else\'s point','Invited someone else in','Did not interrupt or dominate','Summarised or moved the group to a conclusion'].map(c=>`<label style="display:block"><input type="checkbox" class="ck"> ${c}</label>`).join('')}<button id="save">Save</button></div>`);
+  OASC.countdown(60, s=>$('t1').textContent=OASC.fmtTime(s), ()=>{ OASC.countdown(300, s=>$('t2').textContent=OASC.fmtTime(s), ()=>{}); $('chk').hidden=false; });
+  document.addEventListener('click', e=>{ if(e.target.id==='save'){ const n=[...document.querySelectorAll('.ck')].filter(c=>c.checked).length; OASC.record('board',{score:n, detail:{mode:'GD', item:t.slice(0,40)+'…', max:6}}); location.reload(); } });
+};
+$('sb').onclick = () => {
+  const render = () => {
+    const st = store.get();
+    const cover = COMP.map(c=>`<span class="tag" style="${st.some(s=>s.comp===c)?'border-color:var(--good);color:var(--good)':''}">${c}: ${st.filter(s=>s.comp===c).length}</span>`).join('');
+    show(`<h3>STAR story bank</h3><p class="muted">Aim for at least one strong story per competency. Prep sites suggest preparing evidence stories in STAR form (jobtestprep 2026 [COMMERCIAL]). Stories are saved only in this browser.</p><p>${cover}</p>
+    <div class="row"><input id="ti" type="text" placeholder="Short title"><select id="co">${COMP.map(c=>`<option>${c}</option>`).join('')}</select></div>
+    <p><textarea id="ss" placeholder="Situation + Task" style="min-height:60px"></textarea><textarea id="sa" placeholder="Action: what I did" style="min-height:80px"></textarea><textarea id="sr" placeholder="Result + what I learned" style="min-height:60px"></textarea></p>
+    <button id="add">Add story</button>
+    ${st.map((s,i)=>`<div class="card"><b>${esc(s.title)}</b> <span class="tag">${s.comp}</span><p>${esc(s.s)}</p><p>${esc(s.a)}</p><p>${esc(s.r)}</p><button class="secondary" data-del="${i}">Delete</button></div>`).join('')}`);
+    $('add').onclick=()=>{ if(!$('ti').value.trim()) return; store.set([...store.get(), {title:$('ti').value, comp:$('co').value, s:$('ss').value, a:$('sa').value, r:$('sr').value}]); render(); };
+    document.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{ const v=store.get(); v.splice(+b.dataset.del,1); store.set(v); render(); });
+  };
+  render();
+};
+</script></body></html>

@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="common.css">
+<style>
+#g{display:grid;grid-template-columns:28px repeat(9,44px);gap:3px;justify-content:center;font-variant-numeric:tabular-nums}
+#g div{height:44px;display:flex;align-items:center;justify-content:center;border-radius:6px}
+#g .cell{background:var(--panel2);border:1px solid var(--line);font-size:1.5rem}
+#g .hdr{color:var(--muted)}
+.star{color:#fff}.ystar{color:var(--warn)}
+#buf{font-size:1.6rem;min-width:90px;display:inline-block}
+</style></head>
+<body><main>
+<div class="card" id="setup">
+  <h2>Vigilance</h2>
+  <p>Stars appear in a 9×9 grid. Clear each one by typing its <b>row</b> then its <b>column</b> (e.g. <kbd>3</kbd><kbd>7</kbd>), keyboard only. <span class="star">★</span> white = 1 point. <span class="ystar">★</span> yellow = 3 points, but it disappears fast. Wrong cell = −1.</p>
+  <div class="row"><label>Rounds <select id="rounds"><option value="1">1 × 2 min</option><option value="3">3 × 2 min</option><option value="5" selected>5 × 2 min</option></select></label>
+  <label>Pace <select id="pace"><option value="1100">Steady</option><option value="800" selected>Busy</option><option value="550">Intense</option></select></label>
+  <button id="go">Start</button></div>
+  <p class="muted"><b>Tips</b> <i>[COMMERCIAL: cbatready.com]</i>: build a steady two-key rhythm, and take yellow stars first.<br>
+  <b>Why the long session:</b> on sustained-attention tasks, detection falls over time on task. This "vigilance decrement" is a classic finding <i>[ACADEMIC: See, Howe, Warm &amp; Dember 1995, meta-analysis of 42 studies]</i>. Practising the full 10 minutes trains for that, not only for speed.</p>
+  <h3>Recent sessions</h3><div id="hist"></div>
+</div>
+<div class="card center" id="play" hidden>
+  <div class="hud" style="justify-content:center"><span>Round <b id="r"></b></span><span>Time <b id="t"></b></span><span>Score <b id="s">0</b></span><span>Missed <b id="m">0</b></span><span>Input <b id="buf">_ _</b></span></div>
+  <div id="g"></div>
+  <p class="muted">Row first, then column. <kbd>Esc</kbd> clears the input.</p>
+</div>
+<div class="card" id="done" hidden></div>
+</main>
+<script src="common.js"></script>
+<script>
+OASC.mount({
+  title: 'Vigilance',
+  about: `<p>Trains sustained attention and fast keyed responses. Commercial descriptions of the CBAT Vigilance module: a 9×9 grid fills with stars; the candidate types row then column. Yellow priority stars score more but expire quickly. The real module reportedly runs 5 rounds of 2 minutes.</p>`,
+  sources: [
+    'research/002 §2: Vigilance module description (cbatready.com) [COMMERCIAL]',
+    'See, Howe, Warm & Dember (1995) Psychological Bulletin 117, 230–249: the sensitivity decrement in vigilance is substantial, and larger at high event rates [ACADEMIC]'
+  ]
+});
+const $ = id => document.getElementById(id);
+const {rint} = OASC;
+OASC.historyTable('vigilance', $('hist'), r => `${r.score} pts · hit ${r.accuracy}% · ${r.detail.wrong} wrong · per-round ${r.detail.perRound.join('/')}`);
+
+const g = $('g'); const cells = {};
+g.innerHTML = '<div></div>' + [1,2,3,4,5,6,7,8,9].map(c=>`<div class="hdr">${c}</div>`).join('');
+for (let r=1;r<=9;r++){ g.insertAdjacentHTML('beforeend', `<div class="hdr">${r}</div>`); for (let c=1;c<=9;c++){ const d=document.createElement('div'); d.className='cell'; g.append(d); cells[`${r}${c}`]=d; } }
+
+let stars = {}, score, missed, wrong, spawned, hits, buf='', round, rounds, spawnId, perRound, roundStart;
+function spawn(){
+  const free = Object.keys(cells).filter(k=>!stars[k]); if (!free.length) return;
+  const k = free[rint(0,free.length-1)]; const yellow = Math.random()<0.22;
+  const life = yellow ? 2600 : 7000;
+  stars[k] = {yellow, exp: performance.now()+life}; spawned++;
+  cells[k].innerHTML = `<span class="${yellow?'ystar':'star'}">★</span>`;
+}
+function tick(){
+  const now = performance.now();
+  for (const k in stars) if (stars[k].exp < now){ delete stars[k]; cells[k].innerHTML=''; missed++; $('m').textContent=missed; }
+}
+function key(e){
+  if (e.key==='Escape'){ buf=''; $('buf').textContent='_ _'; return; }
+  if (!/^[1-9]$/.test(e.key)) return;
+  buf += e.key; $('buf').textContent = buf.padEnd(2,'_').split('').join(' ');
+  if (buf.length===2){
+    const s = stars[buf];
+    if (s){ score += s.yellow?3:1; hits++; delete stars[buf]; cells[buf].innerHTML=''; }
+    else { score -= 1; wrong++; cells[buf].style.outline='2px solid var(--bad)'; const c=cells[buf]; setTimeout(()=>c.style.outline='',300); }
+    $('s').textContent = score; buf=''; setTimeout(()=>{ if(!buf) $('buf').textContent='_ _'; },150);
+  }
+}
+function startRound(){
+  round++; $('r').textContent = `${round}/${rounds}`; roundStart = score;
+  for (const k in stars){ cells[k].innerHTML=''; } stars = {};
+  spawnId = setInterval(()=>{ tick(); if (Math.random()<0.9) spawn(); }, +$('pace').value);
+  const tId = setInterval(tick, 100);
+  OASC.countdown(120, t=>$('t').textContent=OASC.fmtTime(t), ()=>{ clearInterval(spawnId); clearInterval(tId); perRound.push(score-roundStart);
+    if (round<rounds){ $('t').textContent='rest'; setTimeout(startRound, 3000); } else finish(); });
+}
+function finish(){
+  document.removeEventListener('keydown', key); $('play').hidden=true;
+  const acc = OASC.pct(hits, spawned);
+  OASC.record('vigilance',{score, accuracy:acc, detail:{wrong, missed, perRound}});
+  const drop = perRound.length>1 ? perRound[perRound.length-1]-perRound[0] : 0;
+  $('done').hidden=false; $('done').innerHTML = `<h2>Done</h2><p class="big">${score} pts</p><p>Cleared ${hits}/${spawned} stars (${acc}%) · ${wrong} wrong entries · ${missed} expired</p>
+  <p>Points per round: ${perRound.join(' → ')} ${perRound.length>1?`(<span class="${drop<0?'bad':'good'}">${drop>=0?'+':''}${drop}</span> first to last; a drop shows the vigilance decrement)`:''}</p><button onclick="location.reload()">Again</button>`;
+}
+$('go').onclick=()=>{ score=0; missed=0; wrong=0; spawned=0; hits=0; round=0; perRound=[]; rounds=+$('rounds').value; $('setup').hidden=true; $('play').hidden=false; document.addEventListener('keydown', key); startRound(); };
+</script></body></html>

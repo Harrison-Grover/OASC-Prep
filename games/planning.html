@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="common.css"></head>
+<body><main>
+<div class="card" id="setup">
+  <h2>Planning Exercise Simulator</h2>
+  <p>Each run generates a new scenario: a map, people, vehicles with speeds, and tasks with deadlines.</p>
+  <ol class="muted">
+    <li><b>Study:</b> read the brief and work out your plan, using paper but no calculator.</li>
+    <li><b>Plan:</b> type your plan in the fixed structure.</li>
+    <li><b>Timings check:</b> answer the board's timing questions. These are auto-marked.</li>
+    <li><b>Curveball:</b> the situation changes, and you have 2 minutes to re-plan.</li>
+    <li><b>Debrief:</b> see the worked best solution and score yourself against the checklist.</li>
+  </ol>
+  <div class="row"><label>Study + plan time <select id="len"><option value="900">15 min</option><option value="1200" selected>20 min</option><option value="600">10 min (hard)</option></select></label><button id="go">Generate scenario</button></div>
+  <h3>Recent sessions</h3><div id="hist"></div>
+</div>
+<div id="play" hidden>
+  <div class="card"><div class="hud"><span>Phase <b id="ph"></b></span><span>Time <b id="t"></b></span></div>
+    <div class="row" style="align-items:flex-start"><canvas id="map" width="460" height="360"></canvas><div id="brief" style="flex:1;min-width:260px"></div></div></div>
+  <div class="card" id="stage"></div>
+</div>
+<div class="card" id="done" hidden></div>
+</main>
+<script src="common.js"></script>
+<script>
+OASC.mount({
+  title: 'Planning Exercise',
+  about: `<p>Modelled on reported OASC planning exercises:</p>
+  <ul>
+    <li>About 1–2 sides of A4 plus a map, with locations, objectives and several modes of travel at given speeds.</li>
+    <li>About 20 minutes of individual study.</li>
+    <li>Present an overview, then the detailed plan with timings.</li>
+    <li>The board questions you and adds curveballs (e.g. "the bicycle has a flat tyre").</li>
+    <li>The maths is mostly speed/distance/time, and easy rounding is fine.</li>
+  </ul>
+  <p>Assessors reportedly look at analysis, objective-setting, resource allocation, and risk and contingency handling. Scenarios here are original and generated. They are not RAF exercises.</p>
+  <p>The plan structure (aim → priorities → constraints → options → plan → contingencies) is a training heuristic <i>[UNVERIFIED]</i>. It is close to the "aim, resources, plan, checkpoints" briefing structure recommended for the RN AIB <i>[COMMERCIAL]</i>.</p>`,
+  sources: [
+    'research/003 §B: Air Cadet Central forum 2017; Student Room [FIRST-HAND]; Wikipedia; how2become 2024; jobtestprep 2026 [COMMERCIAL]',
+    'research/001 §2: the official 2023 boarding info lists a planning exercise on the board day [OFFICIAL via summary]'
+  ]
+});
+const $ = id => document.getElementById(id);
+const {rint, pick, shuffle} = OASC;
+OASC.historyTable('planning', $('hist'), r => `${r.score}/${r.detail.max} · timings ${r.detail.timing}/${r.detail.tq} · ${r.detail.theme}`);
+
+// ---------- scenario generator ----------
+const THEMES = [
+  {name:'Flood relief', base:'Camp', places:['Village','Farm','Bridge','Hospital','Depot'], task:['deliver sandbags to','evacuate an elderly resident from','collect the generator at','deliver medical kit to']},
+  {name:'Mountain rescue', base:'Hut', places:['Crag Point','Lake','Road Head','Radio Mast','Quarry'], task:['recover an injured walker from','make the emergency call at','collect the stretcher at','meet the ambulance at']},
+  {name:'Expedition support', base:'Base Camp', places:['Ferry','Station','Checkpoint','Airstrip','Fuel Store'], task:['pick up a team member from','deliver the spare part to','catch the last ferry at','refuel at']}
+];
+const mins = (d, v) => d / v * 60;
+const clock = m => String(Math.floor(m/60)%24).padStart(2,'0') + String(Math.round(m%60)).padStart(2,'0');
+
+function makeScenario(){
+  const th = pick(THEMES);
+  const names = shuffle(th.places).slice(0,4);
+  const W=460,H=360;
+  const pts = {[th.base]:{x:rint(60,140), y:rint(220,300)}};
+  names.forEach((n,i)=>{ let p; do { p={x:rint(40,W-40), y:rint(40,H-40)}; } while (Object.values(pts).some(q=>Math.hypot(q.x-p.x,q.y-p.y)<90)); pts[n]=p; });
+  const scale = pick([0.05,0.06,0.08]); // km per px
+  const dist = (a,b)=> Math.round(Math.hypot(pts[a].x-pts[b].x, pts[a].y-pts[b].y)*scale);
+  // roads: base connects to two places; others by track
+  const road = new Set([`${th.base}|${names[0]}`, `${names[0]}|${names[1]}`]);
+  const isRoad = (a,b)=> road.has(`${a}|${b}`) || road.has(`${b}|${a}`);
+  const vehicles = [
+    {n:'Land Rover', v:pick([40,48,60]), roadOnly:true, seats:4},
+    {n:'Quad bike', v:pick([20,24,30]), roadOnly:false, seats:1},
+    {n:'On foot', v:pick([4,5,6]), roadOnly:false, seats:99}
+  ];
+  const start = pick([7,8,9,10])*60 + pick([0,15,30]);
+  // tasks: two tasks at places with deadlines
+  const t1 = {place:names[1], what:th.task[0]}, t2 = {place:names[2], what:th.task[1]};
+  const t1Road = mins(dist(th.base,names[0]),vehicles[0].v)+mins(dist(names[0],names[1]),vehicles[0].v);
+  const t1Dead = start + Math.ceil(t1Road/5)*5 + pick([5,10,15]);
+  const t2Quad = mins(dist(th.base,names[2]),vehicles[1].v);
+  const t2Dead = start + Math.ceil(t2Quad/5)*5 + pick([5,10]);
+  return {th, names, pts, dist, isRoad, road, vehicles, start, t1, t2, t1Dead, t2Dead, scale, people: rint(3,5)};
+}
+function drawMap(S){
+  const ctx=$('map').getContext('2d'); ctx.clearRect(0,0,460,360);
+  ctx.fillStyle='#0f1b12'; ctx.fillRect(0,0,460,360);
+  ctx.lineWidth=3; ctx.strokeStyle='#c9a227';
+  for (const r of S.road){ const [a,b]=r.split('|'); ctx.beginPath(); ctx.moveTo(S.pts[a].x,S.pts[a].y); ctx.lineTo(S.pts[b].x,S.pts[b].y); ctx.stroke(); }
+  ctx.font='12px sans-serif';
+  for (const [n,p] of Object.entries(S.pts)){ ctx.fillStyle = n===S.th.base?'#4da3ff':'#ffc857'; ctx.beginPath(); ctx.arc(p.x,p.y,6,0,Math.PI*2); ctx.fill(); ctx.fillStyle='#fff'; ctx.fillText(n,p.x+9,p.y-8); }
+  const px = 5/S.scale; ctx.strokeStyle='#fff'; ctx.lineWidth=2; ctx.beginPath(); ctx.moveTo(15,345); ctx.lineTo(15+px,345); ctx.stroke(); ctx.fillStyle='#fff'; ctx.fillText('5 km',15,338);
+  ctx.fillText('N ↑',425,22);
+}
+function briefHTML(S){
+  const B=S.th.base, [p0,p1,p2,p3]=S.names;
+  const tbl = [[B,p0],[p0,p1],[B,p1],[B,p2],[p1,p2],[p2,p3],[B,p3]].map(([a,b])=>`<tr><td>${a} – ${b}</td><td>${S.dist(a,b)} km</td><td>${S.isRoad(a,b)?'road':'track'}</td></tr>`).join('');
+  return `<h3>${S.th.name}</h3>
+  <p>It is <b>${clock(S.start)}</b>. You lead a party of <b>${S.people}</b> at <b>${B}</b>. Two tasks:</p>
+  <ol><li><b>${S.t1.what} ${S.t1.place}</b>. Must be done by <b>${clock(S.t1Dead)}</b>.</li>
+  <li><b>${S.t2.what} ${S.t2.place}</b>. Must be done by <b>${clock(S.t2Dead)}</b>.</li></ol>
+  <p><b>Assets</b> (all start at ${B}):</p><ul>${S.vehicles.map(v=>`<li>${v.n}: ${v.v} km/h${v.roadOnly?', <b>road only</b>':''}${v.seats<99?`, carries ${v.seats}`:''}</li>`).join('')}</ul>
+  <table class="hist"><tr><th>Leg</th><th>Distance</th><th>Surface</th></tr>${tbl}</table>
+  <p class="muted">Roads are shown in yellow. Tracks are anywhere off-road, in straight lines.</p>`;
+}
+// ---------- worked solution & timing questions ----------
+function solve(S){
+  const B=S.th.base, [p0,p1,p2]=S.names, [lr,qb,ft]=S.vehicles;
+  const lrT = mins(S.dist(B,p0),lr.v)+mins(S.dist(p0,p1),lr.v);
+  const qbT1 = mins(S.dist(B,p1),qb.v);
+  const qbT2 = mins(S.dist(B,p2),qb.v);
+  const ftT2 = mins(S.dist(B,p2),ft.v);
+  const lines = [
+    `<b>Task 1 by ${clock(S.t1Dead)}:</b> Land Rover by road ${B}→${p0}→${p1} = ${S.dist(B,p0)}+${S.dist(p0,p1)} km at ${lr.v} km/h = ${lrT.toFixed(1)} min, arriving ${clock(S.start+lrT)} ${S.start+lrT<=S.t1Dead?'✔':'✘'}.`,
+    `<b>Task 2 by ${clock(S.t2Dead)}:</b> Quad direct ${B}→${p2} = ${S.dist(B,p2)} km at ${qb.v} km/h = ${qbT2.toFixed(1)} min, arriving ${clock(S.start+qbT2)} ${S.start+qbT2<=S.t2Dead?'✔':'✘'}. On foot it would take ${ftT2.toFixed(0)} min ✘.`,
+    (() => { const both = S.start + qbT1 + mins(S.dist(p1,p2),qb.v); const okBoth = S.start+qbT1<=S.t1Dead && both<=S.t2Dead;
+      return `So: <b>split the assets</b>. The Land Rover takes task 1 by road, the quad takes task 2 cross-country, and the rest of the party stays at ${B} as the rear link. The Land Rover can't reach ${p2} because it is road only. The quad doing both tasks (${B}→${p1}→${p2}) would reach ${p2} at ${clock(both)}, which is ${okBoth?'just possible, but it leaves no reserve':'<b>too late</b>'}.`; })(),
+    `<b>Contingencies to state:</b> quad breakdown, so walk on or bring the Land Rover via ${p0}; Land Rover blocked, so the quad does task 1 by track (${qbT1.toFixed(1)} min); communications plan; casualty or safety reserve.`
+  ];
+  const tq = [
+    {q:`Land Rover ${B}→${p0}→${p1}: arrival time (hhmm)?`, a:+clock(S.start+lrT), clock:true, tol:2},
+    {q:`Quad ${B}→${p2} direct: journey time in minutes (nearest)?`, a:Math.round(qbT2), tol:1},
+    {q:`Party on foot ${B}→${p2}: journey time in minutes (nearest)?`, a:Math.round(ftT2), tol:2}
+  ];
+  return {lines, tq};
+}
+function curveball(S){
+  const B=S.th.base, [p0,p1,p2]=S.names;
+  return pick([
+    `The quad bike won't start. What now for task 2? (Hint: can the Land Rover finish task 1 and still reach ${p2}?)`,
+    `The road between ${p0} and ${p1} is flooded or blocked. The Land Rover cannot reach ${p1} by road. Re-plan task 1.`,
+    `At ${clock(S.start+10)} a third person reports an injury at ${B} needing evacuation to ${p0}. What changes?`,
+    `Your radio fails at ${clock(S.start+5)}. How do you keep control of two separate teams?`
+  ]);
+}
+// ---------- flow ----------
+let S, SOL, timer;
+function phase(name){ $('ph').textContent=name; }
+$('go').onclick=()=>{
+  S=makeScenario(); SOL=solve(S);
+  $('setup').hidden=true; $('play').hidden=false; drawMap(S); $('brief').innerHTML=briefHTML(S);
+  phase('1–2 Study & plan');
+  $('stage').innerHTML = `<h3>Your plan</h3><p class="muted">Use the structure: <b>Aim · Priorities · Constraints · Options (with timings) · Chosen plan · Contingencies</b></p>
+  <textarea id="plan">Aim:\nPriorities:\nConstraints:\nOptions (with timings):\nChosen plan:\nContingencies:\n</textarea><p><button id="sub">Submit plan to the board</button></p>`;
+  timer = OASC.countdown(+$('len').value, s=>$('t').textContent=OASC.fmtTime(s), ()=>$('sub').click());
+  $('sub').onclick = () => { timer.stop(); window._plan=$('plan').value; timings(); };
+};
+function timings(){
+  phase('3 Board questions: timings');
+  $('stage').innerHTML = `<h3>Board: "Talk me through your timings."</h3>${SOL.tq.map((x,i)=>`<p>${x.q} <input id="tq${i}" type="text" inputmode="numeric" style="width:110px"></p>`).join('')}<button id="chk">Answer</button>`;
+  timer = OASC.countdown(120, s=>$('t').textContent=OASC.fmtTime(s), ()=>$('chk').click());
+  $('chk').onclick = () => { timer.stop();
+    window._timing = SOL.tq.map((x,i)=>{ const v=parseFloat($('tq'+i).value); if (isNaN(v)) return false;
+      if (x.clock){ const toM=c=>Math.floor(c/100)*60+c%100; return Math.abs(toM(v)-toM(x.a))<=x.tol; } return Math.abs(v-x.a)<=x.tol; });
+    curve(); };
+}
+function curve(){
+  phase('4 Curveball');
+  const cb = curveball(S); window._cb=cb;
+  $('stage').innerHTML = `<h3>Board: "${cb}"</h3><textarea id="cbans" placeholder="Your revised plan..."></textarea><button id="cbsub">Answer</button>`;
+  $('cbans').focus();
+  timer = OASC.countdown(120, s=>$('t').textContent=OASC.fmtTime(s), ()=>$('cbsub').click());
+  $('cbsub').onclick = () => { timer.stop(); window._cbans=$('cbans').value; debrief(); };
+}
+function debrief(){
+  phase('5 Debrief'); $('t').textContent='–';
+  const tOK = window._timing.filter(Boolean).length;
+  const checks = ['Stated a clear aim','Prioritised (life and safety first, then deadlines)','Identified the key constraints (road-only vehicle, deadlines, seats)','Compared at least two options with timings',
+    'Split the assets so both deadlines are met','Gave times as clock times','Stated at least two contingencies','Handled the curveball with a concrete alternative, not a vague one','Kept a communications / command plan'];
+  $('stage').innerHTML = `<h3>Timing answers: ${tOK}/${SOL.tq.length}</h3>
+  <ul>${SOL.tq.map((x,i)=>`<li class="${window._timing[i]?'good':'bad'}">${x.q} → ${x.clock?String(x.a).padStart(4,'0'):x.a}</li>`).join('')}</ul>
+  <h3>Worked solution</h3>${SOL.lines.map(l=>`<p>${l}</p>`).join('')}
+  <h3>Self-assessment</h3><p class="muted">Compare your plan with the worked solution. Tick only what you <i>actually wrote or said</i>, because assessors can only score what they observe (research/001 §3).</p>
+  ${checks.map((c,i)=>`<label style="display:block"><input type="checkbox" class="ck"> ${c}</label>`).join('')}
+  <details class="info" style="margin-top:12px"><summary>Your plan and curveball answer</summary><pre style="white-space:pre-wrap">${(window._plan||'').replace(/</g,'&lt;')}\n\nCurveball: ${window._cb}\n${(window._cbans||'').replace(/</g,'&lt;')}</pre></details>
+  <button id="fin">Save session</button>`;
+  $('fin').onclick = () => { const self=[...document.querySelectorAll('.ck')].filter(c=>c.checked).length;
+    OASC.record('planning',{score: self+tOK, accuracy:OASC.pct(self+tOK, checks.length+SOL.tq.length), detail:{max:checks.length+SOL.tq.length, timing:tOK, tq:SOL.tq.length, theme:S.th.name}});
+    $('play').hidden=true; $('done').hidden=false; $('done').innerHTML=`<h2>Saved</h2><p class="big">${self+tOK}/${checks.length+SOL.tq.length}</p><button onclick="location.reload()">New scenario</button>`; };
+}
+</script></body></html>

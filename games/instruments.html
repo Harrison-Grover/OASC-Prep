@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="common.css"></head>
+<body><main>
+<div class="card" id="setup">
+  <h2>Instrument Comprehension</h2>
+  <p>Read the <b>attitude indicator</b> (left) and the <b>heading indicator</b> (right), then choose the statement that describes the aircraft. Answer with the mouse or keys <kbd>1</kbd>–<kbd>4</kbd>.</p>
+  <div class="row"><label>Session <select id="len"><option value="60">1 min</option><option value="120" selected>2 min</option><option value="300">5 min</option></select></label>
+  <label><input type="checkbox" id="learn"> Learning mode (shows a breakdown after each answer)</label>
+  <button id="go">Start</button></div>
+  <h3>Reading the instruments</h3>
+  <ul class="muted">
+    <li><b>Pitch:</b> the miniature aircraft is fixed. If it sits <i>above</i> the horizon (more blue below the centre dot), the nose is up, so the aircraft is <b>climbing</b>.</li>
+    <li><b>Bank:</b> the horizon tilts the <i>opposite</i> way to the bank. In a <b>right</b> bank the horizon rises on the right. The pointer at the top also swings across the bank scale.</li>
+    <li><b>Heading:</b> read the value under the lubber line at the top of the compass card.</li>
+  </ul>
+  <h3>Recent sessions</h3><div id="hist"></div>
+</div>
+<div class="card" id="play" hidden>
+  <div class="hud"><span>Time <b id="t"></b></span><span>Correct <b id="s">0</b></span><span>Answered <b id="n">0</b></span><span>Avg <b id="rt">–</b> s</span></div>
+  <div class="center"><canvas id="c" width="620" height="300"></canvas></div>
+  <div class="options" id="opts"></div>
+  <p id="fb" class="muted"></p>
+</div>
+<div class="card" id="done" hidden></div>
+</main>
+<script src="common.js"></script>
+<script>
+OASC.mount({
+  title: 'Instrument Comprehension',
+  about: `<p>Trains fast reading of aircraft attitude and heading from flight instruments. Commercial descriptions of the CBAT include an Instrument Comprehension module. It shows instruments such as the attitude indicator and compass, and the candidate picks the matching aircraft state. A historical Flight article describes the same kind of item in older RAF pilot batteries.</p>
+  <p>This trainer uses two instruments and text answers. Some versions of the real test reportedly use more instruments and 3D aircraft pictures; see research/002.</p>`,
+  sources: [
+    'research/002 §2: Instrument Comprehension (cbatready.com; pilotaptitudetest.com; pigment.is) [COMMERCIAL]',
+    'Flight International, "The tests", older RAF pilot battery with flight-panel items [COMMERCIAL, historical]',
+    'Instrument conventions: standard attitude-indicator and heading-indicator behaviour (pilot training texts)'
+  ]
+});
+const $ = id => document.getElementById(id);
+const {rint, pick, shuffle} = OASC;
+OASC.historyTable('instruments', $('hist'), r => `${r.score}/${r.detail.n} · ${r.accuracy}% · ${r.detail.avg}s avg`);
+const ctx = $('c').getContext('2d');
+const HD = [['N',0],['NE',45],['E',90],['SE',135],['S',180],['SW',225],['W',270],['NW',315]];
+const PITCH = {climb:'climbing', level:'level flight', desc:'descending'};
+const BANK = {left:'banking left', none:'wings level', right:'banking right'};
+
+function drawAI(cx, cy, r, pitchDeg, bankDeg){
+  ctx.save(); ctx.beginPath(); ctx.arc(cx,cy,r,0,Math.PI*2); ctx.clip();
+  ctx.translate(cx,cy); ctx.rotate(-bankDeg*Math.PI/180);
+  const off = pitchDeg*3; // px per degree
+  ctx.fillStyle='#2f7fd6'; ctx.fillRect(-2*r,-2*r+off,4*r,2*r);
+  ctx.fillStyle='#8a5a2b'; ctx.fillRect(-2*r,off,4*r,2*r);
+  ctx.strokeStyle='#fff'; ctx.lineWidth=2; ctx.beginPath(); ctx.moveTo(-2*r,off); ctx.lineTo(2*r,off); ctx.stroke();
+  ctx.lineWidth=1.5; ctx.font='11px sans-serif'; ctx.fillStyle='#fff';
+  for (const p of [-20,-10,10,20]) { const y = off - p*3, w = Math.abs(p)===10?22:34; ctx.beginPath(); ctx.moveTo(-w,y); ctx.lineTo(w,y); ctx.stroke(); }
+  ctx.restore();
+  // bank scale (fixed) + pointer (rotates with horizon)
+  ctx.save(); ctx.translate(cx,cy); ctx.strokeStyle='#fff'; ctx.lineWidth=2;
+  for (const a of [-60,-45,-30,-20,-10,0,10,20,30,45,60]) { ctx.save(); ctx.rotate(a*Math.PI/180); ctx.beginPath(); ctx.moveTo(0,-r); ctx.lineTo(0,-r+(a%30===0?14:8)); ctx.stroke(); ctx.restore(); }
+  ctx.rotate(-bankDeg*Math.PI/180); ctx.fillStyle='#ffc857'; ctx.beginPath(); ctx.moveTo(0,-r+16); ctx.lineTo(-7,-r+28); ctx.lineTo(7,-r+28); ctx.fill();
+  ctx.restore();
+  // fixed miniature aircraft
+  ctx.strokeStyle='#ffc857'; ctx.lineWidth=4; ctx.beginPath(); ctx.moveTo(cx-55,cy); ctx.lineTo(cx-18,cy); ctx.lineTo(cx-8,cy+9); ctx.moveTo(cx+55,cy); ctx.lineTo(cx+18,cy); ctx.lineTo(cx+8,cy+9); ctx.stroke();
+  ctx.fillStyle='#ffc857'; ctx.beginPath(); ctx.arc(cx,cy,4,0,Math.PI*2); ctx.fill();
+  ctx.strokeStyle='#5b6e88'; ctx.lineWidth=6; ctx.beginPath(); ctx.arc(cx,cy,r,0,Math.PI*2); ctx.stroke();
+}
+function drawHI(cx, cy, r, hdg){
+  ctx.save(); ctx.translate(cx,cy);
+  ctx.fillStyle='#111a27'; ctx.beginPath(); ctx.arc(0,0,r,0,Math.PI*2); ctx.fill();
+  ctx.rotate(-hdg*Math.PI/180);
+  ctx.strokeStyle='#fff'; ctx.fillStyle='#fff'; ctx.textAlign='center'; ctx.textBaseline='middle';
+  for (let a=0;a<360;a+=5){ ctx.save(); ctx.rotate(a*Math.PI/180); ctx.lineWidth = a%30===0?2:1; ctx.beginPath(); ctx.moveTo(0,-r+4); ctx.lineTo(0,-r+(a%10===0?16:10)); ctx.stroke();
+    if (a%30===0){ const lbl = {0:'N',90:'E',180:'S',270:'W'}[a] ?? String(a/10); ctx.font = (a%90===0?'bold 18px':'14px')+' sans-serif'; ctx.fillText(lbl,0,-r+32); }
+    ctx.restore(); }
+  ctx.restore();
+  // fixed aircraft symbol + lubber line
+  ctx.save(); ctx.translate(cx,cy); ctx.strokeStyle='#ffc857'; ctx.fillStyle='#ffc857'; ctx.lineWidth=3;
+  ctx.beginPath(); ctx.moveTo(0,-30); ctx.lineTo(0,30); ctx.moveTo(-26,0); ctx.lineTo(26,0); ctx.moveTo(-10,24); ctx.lineTo(10,24); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(0,-r-2); ctx.lineTo(-7,-r-14); ctx.lineTo(7,-r-14); ctx.fill();
+  ctx.strokeStyle='#5b6e88'; ctx.lineWidth=6; ctx.beginPath(); ctx.arc(0,0,r,0,Math.PI*2); ctx.stroke(); ctx.restore();
+}
+const label = s => `${PITCH[s.p]}, ${BANK[s.b]}, heading ${s.h[0]} (${String(s.h[1]).padStart(3,'0')}°)`;
+function item(){
+  const s = {p:pick(Object.keys(PITCH)), b:pick(Object.keys(BANK)), h:pick(HD)};
+  const opts = [s]; const key = x => x.p+x.b+x.h[0];
+  while (opts.length < 4){
+    const d = {...s}; const flips = shuffle(['p','b','h']).slice(0, rint(1,2));
+    for (const f of flips){ if (f==='p') d.p = pick(Object.keys(PITCH).filter(x=>x!==s.p)); if (f==='b') d.b = pick(Object.keys(BANK).filter(x=>x!==s.b)); if (f==='h') d.h = pick(HD.filter(x=>x!==s.h)); }
+    if (!opts.some(o=>key(o)===key(d))) opts.push(d);
+  }
+  return {s, opts: shuffle(opts)};
+}
+let n, ok, times, t0, cleanup, timer, running;
+function show(){
+  const {s, opts} = item();
+  ctx.clearRect(0,0,620,300);
+  const pitch = s.p==='climb'? rint(6,15) : s.p==='desc'? -rint(6,15) : 0;
+  const bank = s.b==='right'? rint(15,40) : s.b==='left'? -rint(15,40) : 0;
+  drawAI(160,150,120,pitch,bank); drawHI(460,150,120,s.h[1]);
+  t0 = performance.now(); cleanup && cleanup();
+  cleanup = OASC.choices($('opts'), opts.map(o=>({label:label(o), correct:o===s})), good => {
+    n++; if (good) ok++; times.push((performance.now()-t0)/1000);
+    $('s').textContent = ok; $('n').textContent = n; $('rt').textContent = (times.reduce((a,b)=>a+b,0)/times.length).toFixed(1);
+    if ($('learn').checked && !good) $('fb').innerHTML = `Correct: <b>${label(s)}</b>. Check pitch (aircraft above or below the horizon), then bank (horizon raised on the side of the bank), then heading (top of the card).`;
+    else $('fb').textContent = '';
+    if (running) setTimeout(show, $('learn').checked && !good ? 2500 : 350);
+  });
+}
+$('go').onclick = () => {
+  n=0; ok=0; times=[]; running=true; $('setup').hidden=true; $('play').hidden=false; show();
+  timer = OASC.countdown(+$('len').value, s=>$('t').textContent=OASC.fmtTime(s), () => {
+    running=false; cleanup && cleanup(); $('play').hidden=true; const avg = times.length? (times.reduce((a,b)=>a+b,0)/times.length).toFixed(1) : '–';
+    OASC.record('instruments', {score:ok, accuracy:OASC.pct(ok,n), detail:{n, avg}});
+    $('done').hidden=false; $('done').innerHTML = `<h2>Done</h2><p class="big">${ok} correct</p><p>${n} answered · ${OASC.pct(ok,n)}% · ${avg}s per item</p><button onclick="location.reload()">Again</button>`;
+  });
+};
+</script></body></html>

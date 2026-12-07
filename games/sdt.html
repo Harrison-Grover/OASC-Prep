@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="common.css"></head>
+<body><main>
+<div class="card" id="setup">
+  <h2>Speed · Distance · Time drill</h2>
+  <p>Mental SDT under time pressure, with no calculator. Answers are whole numbers: round to the nearest whole unit. Times are in <b>minutes</b> unless a clock time (hhmm) is asked for.</p>
+  <div class="row">
+    <label>Session <select id="len"><option value="120">2 min</option><option value="300" selected>5 min</option><option value="600">10 min</option></select></label>
+    <label>Start level <select id="lvl"><option value="1">1 – basic</option><option value="2">2 – knots &amp; clock times</option><option value="3">3 – multi-leg / which arrives first</option></select></label>
+    <button id="go">Start</button>
+  </div>
+  <h3>Recent sessions</h3><div id="hist"></div>
+</div>
+<div class="card" id="play" hidden>
+  <div class="hud"><span>Time <b id="t"></b></span><span>Score <b id="s">0</b></span><span>Level <b id="l"></b></span><span>Streak <b id="k">0</b></span></div>
+  <p class="big" id="q" style="font-size:1.4rem"></p>
+  <form id="f" class="row"><input id="a" type="text" inputmode="numeric" autocomplete="off" placeholder="answer"><span id="unit" class="muted"></span><button>Submit</button></form>
+  <p id="fb"></p>
+</div>
+<div class="card" id="done" hidden></div>
+</main>
+<script src="common.js"></script>
+<script>
+OASC.mount({
+  title: 'Speed / Distance / Time',
+  about: `<p>SDT arithmetic sits under three parts of selection. It is the core of the CBAT Airborne Numerical Test and Mathematics Reasoning, and it drives the timings in the OASC planning exercises. A first-hand account advises drilling SDT, including converting mph to miles per minute. The level adapts: 3 correct in a row moves you up, 2 wrong in a row moves you down.</p>
+  <p><b>Technique</b> (standard maths, not an RAF source): convert speed to distance per <i>minute</i> first. 60 kt = 1 nm/min, 120 kt = 2 nm/min, 240 kt = 4 nm/min. Then minutes = distance ÷ (distance per minute).</p>`,
+  sources: [
+    'research/002 §2: CBAT ANT and MAT-B descriptions (cbatready.com; pigment.is) [COMMERCIAL]',
+    'research/003 §B: Air Cadet Central forum 2017, planning maths is mostly SDT [FIRST-HAND]',
+    'research/002 §3: Hausknecht et al. 2007, practice raises cognitive test scores by d≈0.26 [ACADEMIC]'
+  ]
+});
+const $ = id => document.getElementById(id);
+const {rint, pick} = OASC;
+OASC.historyTable('sdt', $('hist'), r => `${r.score} pts · ${r.accuracy}% · peak L${r.detail.peak}`);
+
+const clock = m => { m = ((m % 1440) + 1440) % 1440; return String(Math.floor(m/60)).padStart(2,'0') + String(m%60).padStart(2,'0'); };
+const speedsKt = [60,90,120,150,180,200,240,300,360,420,480];
+
+function gen(level) {
+  if (level === 1) {
+    const sp = pick([20,30,40,45,50,60,75,80,90,100,120]); const tMin = pick([10,12,15,20,24,30,36,40,45,48,60,75,90]);
+    const d = sp * tMin / 60;
+    if (!Number.isInteger(d)) return gen(1);
+    const type = rint(0,2);
+    if (type===0) return {q:`${d} km at ${sp} km/h. How many minutes?`, a:tMin, unit:'min'};
+    if (type===1) return {q:`${sp} km/h for ${tMin} minutes. How many km?`, a:d, unit:'km'};
+    return {q:`${d} km in ${tMin} minutes. Speed in km/h?`, a:sp, unit:'km/h'};
+  }
+  if (level === 2) {
+    const sp = pick(speedsKt); const tMin = rint(4,40); const d = sp*tMin/60;
+    if (!Number.isInteger(d)) return gen(2);
+    const dep = rint(6*60, 20*60);
+    const type = rint(0,3);
+    if (type===0) return {q:`${d} nm at ${sp} kt. Flight time in minutes?`, a:tMin, unit:'min'};
+    if (type===1) return {q:`Depart ${clock(dep)}, ${d} nm at ${sp} kt. Arrival time (hhmm)?`, a:+clock(dep+tMin), unit:'hhmm', clock:true};
+    if (type===2) return {q:`Must arrive by ${clock(dep+tMin)}. ${d} nm at ${sp} kt. Latest departure (hhmm)?`, a:+clock(dep), unit:'hhmm', clock:true};
+    const mph = pick([30,45,60,90,120,150,180,240]);
+    return {q:`${mph} mph. How many miles in ${tMin} minutes? (nearest mile)`, a:Math.round(mph*tMin/60), unit:'miles'};
+  }
+  // level 3: multi-leg and comparisons
+  const type = rint(0,1);
+  if (type===0) {
+    const legs = [0,1,2].map(()=>({d:rint(2,12)*10, s:pick([120,180,240,300])}));
+    const total = legs.reduce((t,l)=>t + l.d/l.s*60, 0);
+    return {q:`Three legs: ${legs.map(l=>`${l.d} nm @ ${l.s} kt`).join(', ')}. Total time in minutes (nearest)?`, a:Math.round(total), unit:'min'};
+  }
+  const A = {d:rint(8,30)*10, s:pick([180,240,300,360])}, B = {d:rint(8,30)*10, s:pick([180,240,300,360])};
+  const delay = pick([0,5,10]);
+  const tA = A.d/A.s*60, tB = B.d/B.s*60 + delay;
+  if (Math.abs(tA-tB) < 1) return gen(3);
+  return {q:`Aircraft A: ${A.d} nm at ${A.s} kt. Aircraft B departs ${delay} min later: ${B.d} nm at ${B.s} kt. By how many minutes does the first arrival beat the second (nearest)?`, a:Math.round(Math.abs(tA-tB)), unit:'min'};
+}
+
+let level, score, streak, wrongRun, n, correct, peak, cur, timer;
+function next(){ cur = gen(level); $('q').textContent = cur.q; $('unit').textContent = cur.unit; $('a').value=''; $('a').focus(); $('l').textContent = level; }
+$('go').onclick = () => {
+  level = +$('lvl').value; score=0; streak=0; wrongRun=0; n=0; correct=0; peak=level;
+  $('setup').hidden = true; $('done').hidden = true; $('play').hidden = false; $('fb').textContent='';
+  next();
+  timer = OASC.countdown(+$('len').value, s => $('t').textContent = OASC.fmtTime(s), finish);
+};
+$('f').onsubmit = e => {
+  e.preventDefault();
+  const v = $('a').value.trim(); if (!v) return;
+  n++;
+  const ok = Math.abs(parseFloat(v) - cur.a) < (cur.unit==='min' && level===3 ? 1.01 : 0.01);
+  if (ok) { correct++; streak++; wrongRun=0; score += level*10 + Math.min(streak,10); $('fb').innerHTML = `<span class="good">✔ Correct</span>`;
+    if (streak % 3 === 0 && level < 3) { level++; peak=Math.max(peak,level); } }
+  else { streak=0; wrongRun++; $('fb').innerHTML = `<span class="bad">✘ ${v}</span>. Answer: <b>${cur.clock ? String(cur.a).padStart(4,'0') : cur.a}</b> ${cur.unit}`;
+    if (wrongRun>=2 && level>1){ level--; wrongRun=0; } }
+  $('s').textContent = score; $('k').textContent = streak;
+  next();
+};
+function finish(){
+  $('play').hidden = true;
+  const acc = OASC.pct(correct,n);
+  OASC.record('sdt', {score, accuracy:acc, detail:{n, correct, peak}});
+  $('done').hidden = false;
+  $('done').innerHTML = `<h2>Session complete</h2><p class="big">${score} pts</p><p>${correct}/${n} correct (${acc}%) · peak level ${peak}</p><button onclick="location.reload()">Again</button>`;
+}
+</script></body></html>

@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>OASC Prep</title><link rel="stylesheet" href="common.css"></head>
+<body>
+<header class="top"><a class="brand" href="index.html">OASC<span>Prep</span></a><h1>Training exercises</h1></header>
+<main>
+<div class="card"><p>Training exercises for the RAF Officer and Aircrew Selection Centre. Each one lists, under <i>About this exercise &amp; sources</i>, which part of selection it trains and the evidence for it. These are <b>training approximations</b>, not the real tests. Progress is saved only in this browser.</p></div>
+
+<h2>Board day (all officer candidates)</h2>
+<div class="grid">
+  <a class="tile" href="planning.html"><h3>Planning Exercise</h3><p>Generated map scenarios, timing questions from the board, a curveball, then a worked debrief.</p><span class="tag">Individual / Group Planning</span></a>
+  <a class="tile" href="board.html"><h3>Interview &amp; Group Discussion</h3><p>Timed question drills, discussion topics with a structure, and a STAR story bank mapped to competencies.</p><span class="tag">Interview</span><span class="tag">Group Discussion</span></a>
+  <a class="tile" href="sdt.html"><h3>Speed / Distance / Time</h3><p>Adaptive mental SDT, knots, clock times and multi-leg problems.</p><span class="tag">Planning maths</span><span class="tag">CBAT ANT</span></a>
+</div>
+
+<h2>Aptitude (DAA / CBAT, mainly aircrew &amp; aptitude-based branches)</h2>
+<div class="grid">
+  <a class="tile" href="instruments.html"><h3>Instrument Comprehension</h3><p>Read attitude and heading, then pick the matching aircraft state.</p><span class="tag">CBAT</span></a>
+  <a class="tile" href="digits.html"><h3>Digit Recognition</h3><p>Memorise growing digit strings and answer under time pressure.</p><span class="tag">CBAT</span></a>
+  <a class="tile" href="vigilance.html"><h3>Vigilance</h3><p>9×9 star grid with row/column keying and yellow priority stars. Runs for up to 10 minutes.</p><span class="tag">CBAT</span></a>
+  <a class="tile" href="tracking.html"><h3>Sensory-Motor Tracking</h3><p>Keep a drifting dot on the crosshair. Keyboard or joystick.</p><span class="tag">CBAT SMA</span></a>
+  <a class="tile" href="bearings.html"><h3>Angles, Bearings &amp; Directions</h3><p>Estimate bearings, reciprocals and turns, and route-following.</p><span class="tag">CBAT</span></a>
+  <a class="tile" href="numerical.html"><h3>Numerical Ops &amp; Table Reading</h3><p>Rapid mental arithmetic, and fast table cross-referencing.</p><span class="tag">DAA</span><span class="tag">CBAT</span></a>
+</div>
+
+<div class="card" style="margin-top:20px"><h3>Your progress</h3><div id="prog"></div></div>
+</main>
+<p class="disclaimer">OASC Prep is an independent training project, not affiliated with the RAF or MOD. Research and sources: see the <code>research/</code> folder.</p>
+<script src="common.js"></script>
+<script>
+const names = {planning:'Planning',board:'Interview/GD',sdt:'SDT',instruments:'Instruments',digits:'Digits',vigilance:'Vigilance',tracking:'Tracking',bearings:'Bearings',numerical:'Numerical'};
+document.getElementById('prog').innerHTML = '<table class="hist"><tr><th>Exercise</th><th>Sessions</th><th>Best</th><th>Last accuracy</th></tr>' +
+  Object.entries(names).map(([k,n])=>{ const h=OASC.history(k); return `<tr><td>${n}</td><td>${h.length}</td><td>${h.length?OASC.best(k):'–'}</td><td>${h.length&&h.at(-1).accuracy!=null?h.at(-1).accuracy+'%':'–'}</td></tr>`; }).join('') + '</table>';
+</script>
+</body></html>

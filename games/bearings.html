@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="common.css"></head>
+<body><main>
+<div class="card" id="setup">
+  <h2>Angles, Bearings &amp; Directions</h2>
+  <p>Three question types, mixed together:</p>
+  <ul class="muted">
+    <li><b>Estimate the bearing</b> from A to B on a plot. True bearings run clockwise from north, as three digits: 000–359.</li>
+    <li><b>Reciprocals and turns</b>, e.g. the reciprocal of 065 is 245, and 350 turned right by 30° is 020.</li>
+    <li><b>Directions &amp; distances:</b> follow a route of legs and turns, then give your direction and distance back to the start.</li>
+  </ul>
+  <div class="row"><label>Session <select id="len"><option value="120">2 min</option><option value="300" selected>5 min</option></select></label><button id="go">Start</button></div>
+  <h3>Recent sessions</h3><div id="hist"></div>
+</div>
+<div class="card" id="play" hidden>
+  <div class="hud"><span>Time <b id="t"></b></span><span>Correct <b id="s">0</b></span><span>Answered <b id="n">0</b></span></div>
+  <div class="center"><canvas id="c" width="420" height="300" hidden></canvas></div>
+  <p id="q" style="font-size:1.2rem"></p>
+  <div class="options" id="opts"></div>
+  <p id="fb" class="muted"></p>
+</div>
+<div class="card" id="done" hidden></div>
+</main>
+<script src="common.js"></script>
+<script>
+OASC.mount({
+  title: 'Angles, Bearings & Directions',
+  about: `<p>Trains bearings, reciprocal headings and keeping track of your orientation, the skills behind the CBAT "Angles, Bearings and Degrees" and "Directions and Distances" modules, both named in the official CBAT notes for guidance (via summary). Commercial tips: memorise cardinal and ordinal bearings (000/045/090…), and update your heading after every turn.</p>
+  <p><b>Rules used</b> (standard navigation convention): bearings are measured clockwise from north. Reciprocal = bearing ± 180. Right turns add, left turns subtract, modulo 360.</p>`,
+  sources: ['research/002 §2: module names from RAF CBAT notes for guidance 2015 (via summary) [OFFICIAL]; formats and tips from cbatready.com [COMMERCIAL]']
+});
+const $ = id => document.getElementById(id);
+const {rint, pick, shuffle} = OASC;
+OASC.historyTable('bearings', $('hist'), r => `${r.score}/${r.detail.n} · ${r.accuracy}%`);
+const b3 = x => String(((Math.round(x)%360)+360)%360).padStart(3,'0');
+const ctx = $('c').getContext('2d');
+const DIRS = ['N','NE','E','SE','S','SW','W','NW'];
+
+function qPlot(){
+  const brg = rint(0,71)*5; const d = rint(90,130);
+  const A = {x:210 - Math.sin(brg*Math.PI/180)*d/2, y:150 + Math.cos(brg*Math.PI/180)*d/2};
+  const B = {x:A.x + Math.sin(brg*Math.PI/180)*d, y:A.y - Math.cos(brg*Math.PI/180)*d};
+  $('c').hidden=false; ctx.clearRect(0,0,420,300);
+  ctx.strokeStyle='#4da3ff'; ctx.fillStyle='#4da3ff'; ctx.lineWidth=2; ctx.beginPath(); ctx.moveTo(390,60); ctx.lineTo(390,20); ctx.stroke(); ctx.beginPath(); ctx.moveTo(390,12); ctx.lineTo(383,26); ctx.lineTo(397,26); ctx.fill(); ctx.font='bold 14px sans-serif'; ctx.fillText('N',384,78);
+  ctx.strokeStyle='#93a4bb'; ctx.setLineDash([5,5]); ctx.beginPath(); ctx.moveTo(A.x,A.y); ctx.lineTo(A.x,A.y-60); ctx.stroke(); ctx.setLineDash([]);
+  ctx.strokeStyle='#e6edf5'; ctx.beginPath(); ctx.moveTo(A.x,A.y); ctx.lineTo(B.x,B.y); ctx.stroke();
+  for (const [p,l] of [[A,'A'],[B,'B']]){ ctx.fillStyle='#ffc857'; ctx.beginPath(); ctx.arc(p.x,p.y,6,0,Math.PI*2); ctx.fill(); ctx.fillStyle='#fff'; ctx.fillText(l,p.x+9,p.y-9); }
+  const opts = new Set([b3(brg)]); while (opts.size<4) opts.add(b3(brg + pick([-1,1])*rint(2,9)*10 + pick([0,180]) * (Math.random()<.25)));
+  return {q:'Bearing of <b>B from A</b>?', a:b3(brg), opts:shuffle([...opts]), why:`Measure clockwise from north at A: ${b3(brg)}.`};
+}
+function qRecip(){
+  $('c').hidden=true; const brg = rint(0,359);
+  if (Math.random()<.5){ const a=b3(brg+180); return {q:`Reciprocal of <b>${b3(brg)}</b>?`, a, opts:shuffle([...new Set([a, b3(brg+90), b3(brg-90), b3(360-brg), b3(brg+170)])]).slice(0,3).concat(a).filter((v,i,s)=>s.indexOf(v)===i), why:`${b3(brg)} ± 180 = ${a}`}; }
+  const turn = rint(1,17)*10, dir = pick(['right','left']); const a = b3(brg + (dir==='right'?turn:-turn));
+  return {q:`Heading <b>${b3(brg)}</b>, turn <b>${dir} ${turn}°</b>. New heading?`, a, opts:shuffle([a, b3(brg + (dir==='right'?-turn:turn)), b3(+a+10), b3(+a-20)].filter((v,i,s)=>s.indexOf(v)===i)), why:`${dir==='right'?'Right adds':'Left subtracts'}: ${b3(brg)} ${dir==='right'?'+':'−'} ${turn} = ${a}`};
+}
+function qRoute(){
+  $('c').hidden=true;
+  let h = pick([0,90,180,270]); let x=0,y=0; const steps=[]; const startDir=DIRS[h/45];
+  const legs = rint(3,4);
+  for (let i=0;i<legs;i++){ const d=rint(1,5); x+=Math.round(Math.sin(h*Math.PI/180))*d; y+=Math.round(Math.cos(h*Math.PI/180))*d; steps.push(`${d} km`); if (i<legs-1){ const t=pick(['right','left']); h=(h+(t==='right'?90:270))%360; steps.push(`turn ${t}`); } }
+  if (x===0&&y===0) return qRoute();
+  const ang = (Math.atan2(-x,-y)*180/Math.PI+360)%360; const dir = DIRS[Math.round(ang/45)%8]; const dist = Math.hypot(x,y);
+  const a = `${dir}, ${dist.toFixed(1)} km`;
+  const opts = new Set([a]); while (opts.size<4){ opts.add(`${pick(DIRS)}, ${(dist + pick([0,0,1,-1,2])*(Math.random()<.7?1:0.5)).toFixed(1)} km`); }
+  return {q:`Start facing <b>${startDir}</b>. Walk ${steps.join(', ')}. Which way and how far is it <b>back to the start</b> (nearest 8-point direction)?`, a, opts:shuffle([...opts]).filter(o=>!o.includes('-')), why:`Net displacement: ${Math.abs(x)} km ${x>=0?'E':'W'}, ${Math.abs(y)} km ${y>=0?'N':'S'}. Back to start: ${a}.`};
+}
+let n, ok, cleanup, running;
+function next(){
+  const Q = pick([qPlot,qPlot,qRecip,qRoute,qRoute])();
+  if (!Q.opts.includes(Q.a)) Q.opts[0]=Q.a, Q.opts=shuffle(Q.opts);
+  $('q').innerHTML = Q.q; cleanup&&cleanup();
+  cleanup = OASC.choices($('opts'), Q.opts.map(o=>({label:o, correct:o===Q.a})), good=>{
+    n++; if(good) ok++; $('s').textContent=ok; $('n').textContent=n; $('fb').textContent = good ? '' : Q.why;
+    if (running) setTimeout(next, good?400:2200);
+  });
+}
+$('go').onclick=()=>{ n=0; ok=0; running=true; $('setup').hidden=true; $('play').hidden=false; next();
+  OASC.countdown(+$('len').value, s=>$('t').textContent=OASC.fmtTime(s), ()=>{ running=false; cleanup&&cleanup(); $('play').hidden=true;
+    OASC.record('bearings',{score:ok, accuracy:OASC.pct(ok,n), detail:{n}});
+    $('done').hidden=false; $('done').innerHTML=`<h2>Done</h2><p class="big">${ok}/${n}</p><p>${OASC.pct(ok,n)}% accuracy</p><button onclick="location.reload()">Again</button>`; }); };
+</script></body></html>

@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="common.css"></head>
+<body><main>
+<div class="card" id="setup">
+  <h2>Sensory-Motor Tracking</h2>
+  <p>A dot drifts on its own. Keep it on the crosshair. The crosshair jumps to a new place every 20 seconds.</p>
+  <p>Controls: arrow keys or <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>. A USB joystick or gamepad also works: left stick, plus triggers for left/right ("pedals") if you set Pedal mode.</p>
+  <div class="row">
+    <label>Duration <select id="len"><option value="60">1 min</option><option value="120" selected>2 min</option><option value="240">4 min</option></select></label>
+    <label>Drift <select id="drift"><option value="0.6">Gentle</option><option value="1" selected>Normal</option><option value="1.5">Strong</option></select></label>
+    <label>Gamepad mode <select id="mode"><option value="stick">Stick: both axes</option><option value="pedal">Stick up/down + triggers left/right</option></select></label>
+    <button id="go">Start</button>
+  </div>
+  <p class="muted"><b>Tip</b> <i>[COMMERCIAL: cbatready.com]</i>: anticipate the drift and use small, smooth corrections, not big swings. Control works through momentum here, as in the descriptions of the real apparatus, so over-correcting makes it oscillate.</p>
+  <p id="pad" class="muted"></p>
+  <h3>Recent sessions</h3><div id="hist"></div>
+</div>
+<div class="card center" id="play" hidden>
+  <div class="hud" style="justify-content:center"><span>Time <b id="t"></b></span><span>On target <b id="on">0</b>%</span><span>Mean error <b id="err">0</b> px</span></div>
+  <canvas id="c" width="640" height="420"></canvas>
+</div>
+<div class="card" id="done" hidden></div>
+</main>
+<script src="common.js"></script>
+<script>
+OASC.mount({
+  title: 'Sensory-Motor Tracking',
+  about: `<p>Trains psychomotor tracking: keeping a randomly drifting marker on target with continuous, controlled inputs. Based on commercial descriptions of the CBAT Sensory Motor Apparatus (SMA). In it a red dot drifts by itself, the candidate keeps it near a crosshair with stick and pedals or keyboard, and the crosshair moves every 20 s. Reported duration: about 2 min (cbatready) or about 8 min (pigment.is).</p>
+  <p>One commercial source claims psychomotor tracking improves least with practice of all the modules. That claim is <i>[UNVERIFIED]</i>. Practising here also makes you familiar with the controls, which has value in its own right.</p>`,
+  sources: ['research/002 §2: SMA description and duration conflict (cbatready.com; pigment.is; pilotaptitudetest.com) [COMMERCIAL]']
+});
+const $ = id => document.getElementById(id);
+OASC.historyTable('tracking', $('hist'), r => `${r.score}% on target · ${r.detail.meanErr}px mean error`);
+const cv=$('c'), ctx=cv.getContext('2d'), W=cv.width, H=cv.height, R=22;
+const keys={};
+addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true; if(e.key.startsWith('Arrow')) e.preventDefault();});
+addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
+addEventListener('gamepadconnected',e=>$('pad').textContent=`Gamepad connected: ${e.gamepad.id}`);
+
+let dot, vel, drift, target, t0, last, frames, onFrames, errSum, running, lastJump;
+function input(){
+  let x=0,y=0;
+  if (keys['arrowleft']||keys['a']) x-=1; if (keys['arrowright']||keys['d']) x+=1;
+  if (keys['arrowup']||keys['w']) y-=1; if (keys['arrowdown']||keys['s']) y+=1;
+  const gp = navigator.getGamepads?.()[0];
+  if (gp){ const dz=v=>Math.abs(v)<0.08?0:v;
+    if ($('mode').value==='stick'){ x+=dz(gp.axes[0]); y+=dz(gp.axes[1]); }
+    else { y+=dz(gp.axes[1]); x += (gp.buttons[7]?.value||0) - (gp.buttons[6]?.value||0); } }
+  return {x:Math.max(-1,Math.min(1,x)), y:Math.max(-1,Math.min(1,y))};
+}
+function loop(now){
+  if (!running) return;
+  const dt=Math.min(0.05,(now-last)/1000); last=now;
+  // drift force: smoothly varying random walk
+  drift.x += (Math.random()-0.5)*40*dt*+$('drift').value; drift.y += (Math.random()-0.5)*40*dt*+$('drift').value;
+  drift.x*=0.995; drift.y*=0.995;
+  const u=input();
+  vel.x += (drift.x*60 + u.x*260)*dt; vel.y += (drift.y*60 + u.y*260)*dt;
+  vel.x*=0.97; vel.y*=0.97;
+  dot.x=Math.max(5,Math.min(W-5,dot.x+vel.x*dt)); dot.y=Math.max(5,Math.min(H-5,dot.y+vel.y*dt));
+  if (dot.x<=5||dot.x>=W-5) vel.x*=-0.3; if (dot.y<=5||dot.y>=H-5) vel.y*=-0.3;
+  if (now-lastJump>20000){ target={x:80+Math.random()*(W-160), y:60+Math.random()*(H-120)}; lastJump=now; }
+  const e=Math.hypot(dot.x-target.x, dot.y-target.y); frames++; errSum+=e; if (e<R) onFrames++;
+  // draw
+  ctx.clearRect(0,0,W,H);
+  ctx.strokeStyle='#2c3e58'; for(let x=0;x<W;x+=40){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,H);ctx.stroke();} for(let y=0;y<H;y+=40){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(W,y);ctx.stroke();}
+  ctx.strokeStyle='#4da3ff'; ctx.lineWidth=2; ctx.beginPath(); ctx.arc(target.x,target.y,R,0,Math.PI*2); ctx.moveTo(target.x-R-10,target.y); ctx.lineTo(target.x+R+10,target.y); ctx.moveTo(target.x,target.y-R-10); ctx.lineTo(target.x,target.y+R+10); ctx.stroke();
+  ctx.fillStyle = e<R ? '#3ecf8e' : '#ff6b6b'; ctx.beginPath(); ctx.arc(dot.x,dot.y,8,0,Math.PI*2); ctx.fill();
+  $('on').textContent=OASC.pct(onFrames,frames); $('err').textContent=Math.round(errSum/frames);
+  requestAnimationFrame(loop);
+}
+$('go').onclick=()=>{
+  dot={x:W/2,y:H/2}; vel={x:0,y:0}; drift={x:0,y:0}; target={x:W/2,y:H/2}; frames=0; onFrames=0; errSum=0; running=true;
+  $('setup').hidden=true; $('play').hidden=false; last=lastJump=performance.now(); requestAnimationFrame(loop);
+  OASC.countdown(+$('len').value, s=>$('t').textContent=OASC.fmtTime(s), ()=>{
+    running=false; $('play').hidden=true; const on=OASC.pct(onFrames,frames), me=Math.round(errSum/frames);
+    OASC.record('tracking',{score:on, accuracy:on, detail:{meanErr:me, drift:$('drift').value}});
+    $('done').hidden=false; $('done').innerHTML=`<h2>Done</h2><p class="big">${on}% on target</p><p>Mean error ${me}px (lower is better)</p><button onclick="location.reload()">Again</button>`;
+  });
+};
+</script></body></html>

@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="common.css">
+<style>table.tr{border-collapse:collapse;margin:10px auto;font-variant-numeric:tabular-nums;font-size:.9rem}table.tr td,table.tr th{border:1px solid var(--line);padding:4px 7px;text-align:center}table.tr th{background:var(--panel2);color:var(--warn)}</style>
+</head>
+<body><main>
+<div class="card" id="setup">
+  <h2>Numerical Operations &amp; Table Reading</h2>
+  <div class="row">
+    <label>Mode <select id="mode"><option value="ops">Mental arithmetic</option><option value="table">Table reading</option></select></label>
+    <label>Session <select id="len"><option value="120">2 min</option><option value="180" selected>3 min</option><option value="300">5 min</option></select></label>
+    <button id="go">Start</button>
+  </div>
+  <p class="muted"><b>Mental arithmetic:</b> type the answer and press Enter. Commercial guides advise accuracy over guessing and drilling times tables to 12.<br><b>Table reading:</b> find the value where the given column (X) meets the given row (Y), then pick it from 5 options with keys <kbd>1</kbd>–<kbd>5</kbd>.</p>
+  <h3>Recent sessions</h3><div id="hist"></div>
+</div>
+<div class="card center" id="play" hidden>
+  <div class="hud" style="justify-content:center"><span>Time <b id="t"></b></span><span>Correct <b id="s">0</b></span><span>Wrong <b id="w">0</b></span></div>
+  <div id="area"></div>
+  <p id="fb"></p>
+</div>
+<div class="card" id="done" hidden></div>
+</main>
+<script src="common.js"></script>
+<script>
+OASC.mount({
+  title: 'Numerical Operations & Table Reading',
+  about: `<p>Two short speed tests. <b>Numerical Operations:</b> timed mental + − × ÷ with no calculator. <b>Table Reading:</b> cross-reference two values on a large table as fast as possible. Both modelled on commercial descriptions of the CBAT modules (Numerical Operations; Table Reading / MAT-F). The DAA also has a numerical reasoning section.</p>`,
+  sources: ['research/002 §1–2: DAA numerical reasoning (RAF DAA page via summary) [OFFICIAL]; Numerical Operations and Table Reading formats (cbatready.com) [COMMERCIAL]']
+});
+const $ = id => document.getElementById(id);
+const {rint, pick, shuffle} = OASC;
+OASC.historyTable('numerical', $('hist'), r => `${r.detail.mode}: ${r.score} correct · ${r.accuracy}%`);
+let ok, bad, cleanup, running, mode;
+
+function opQ(){
+  const t = pick(['+','-','×','÷','×','+']);
+  if (t==='+'){ const a=rint(12,499), b=rint(12,499); return [`${a} + ${b}`, a+b]; }
+  if (t==='-'){ const a=rint(50,999), b=rint(11,a); return [`${a} − ${b}`, a-b]; }
+  if (t==='×'){ const a=rint(3,19), b=rint(3,25); return [`${a} × ${b}`, a*b]; }
+  const b=rint(3,15), q=rint(3,30); return [`${b*q} ÷ ${b}`, q];
+}
+function nextOp(){
+  const [q,a] = opQ();
+  $('area').innerHTML = `<p class="big">${q} =</p><form id="f"><input id="a" type="text" inputmode="numeric" autocomplete="off" style="font-size:1.4rem;width:140px;text-align:center"></form>`;
+  $('a').focus();
+  $('f').onsubmit = e => { e.preventDefault(); const v=$('a').value.trim(); if(!v) return;
+    if (+v===a){ ok++; $('fb').innerHTML='<span class="good">✔</span>'; } else { bad++; $('fb').innerHTML=`<span class="bad">✘ ${q} = ${a}</span>`; }
+    $('s').textContent=ok; $('w').textContent=bad; if (running) nextOp(); };
+}
+function nextTable(){
+  const xs = [-3,-2,-1,0,1,2,3].map(v=>v*10), ys=[-3,-2,-1,0,1,2,3].map(v=>v*10);
+  const base = rint(20,60);
+  const val = (x,y) => base + (x/10)*rint(1,1) + (y/10)*3 + ((x*7+y*3)%5+5)%5; // deterministic-ish varied grid
+  const grid = ys.map(y=>xs.map(x=>val(x,y)));
+  const xi=rint(0,6), yi=rint(0,6); const a = grid[yi][xi];
+  const near = [grid[yi][(xi+1)%7], grid[(yi+1)%7][xi], grid[yi][(xi+6)%7], grid[(yi+6)%7][xi], a+1, a-1];
+  const opts = [a]; for (const v of shuffle(near)) if (!opts.includes(v) && opts.length<5) opts.push(v);
+  const tbl = `<table class="tr"><tr><th>Y \\ X</th>${xs.map(x=>`<th>${x>0?'+':''}${x}</th>`).join('')}</tr>${ys.slice().reverse().map(y=>`<tr><th>${y>0?'+':''}${y}</th>${xs.map(x=>`<td>${grid[ys.indexOf(y)][xs.indexOf(x)]}</td>`).join('')}</tr>`).join('')}</table>`;
+  $('area').innerHTML = `<p style="font-size:1.2rem">X = <b>${xs[xi]>0?'+':''}${xs[xi]}</b> &nbsp; Y = <b>${ys[yi]>0?'+':''}${ys[yi]}</b></p>${tbl}<div class="options" id="opts"></div>`;
+  cleanup&&cleanup();
+  cleanup = OASC.choices($('opts'), shuffle(opts).map(v=>({label:String(v), correct:v===a})), good=>{
+    good?ok++:bad++; $('s').textContent=ok; $('w').textContent=bad; $('fb').innerHTML = good?'<span class="good">✔</span>':`<span class="bad">✘ answer ${a}</span>`;
+    if (running) setTimeout(nextTable, good?250:1200); });
+}
+$('go').onclick=()=>{ ok=0; bad=0; running=true; mode=$('mode').value; $('setup').hidden=true; $('play').hidden=false;
+  mode==='ops'?nextOp():nextTable();
+  OASC.countdown(+$('len').value, s=>$('t').textContent=OASC.fmtTime(s), ()=>{ running=false; cleanup&&cleanup(); $('play').hidden=true;
+    OASC.record('numerical',{score:ok, accuracy:OASC.pct(ok,ok+bad), detail:{mode, bad}});
+    $('done').hidden=false; $('done').innerHTML=`<h2>Done</h2><p class="big">${ok} correct</p><p>${bad} wrong · ${OASC.pct(ok,ok+bad)}% accuracy</p><button onclick="location.reload()">Again</button>`; }); };
+</script></body></html>
