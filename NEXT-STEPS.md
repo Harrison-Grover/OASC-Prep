@@ -13,12 +13,12 @@ The official process (research/005 §3) is: Squadron info event → Remote Offic
 - `games/index.html`: board day first, then the DAA, then CBAT labelled aircrew-only.
 
 ## Research queue (next)
-1. Media Ops role knowledge: 7644 Sqn, Mobile News Teams, Defence communications. Add model-answer guidance to the Media Ops questions. Includes 7644 Sqn, Mobile News Teams and the Reserve commitment.
+1. Media Ops role knowledge: 7644 Sqn, Mobile News Teams, Defence communications. Add model-answer guidance to the Media Ops questions. Also the Reserve commitment.
 2. Remote Officer Filter Interview: format and typical questions.
 3. The 9 CLM attributes and BARS anchors.
-3. NATO and Air Power fundamentals, current RAF operations and aircraft: a revision sheet at the level the booklet expects.
-4. Fitness: current 2.4 km PJFT times for your age and sex.
-5. Ask your AFCO or squadron for the **current OASC notes for guidance** and the **DAA familiarisation link**. Neither is online any more.
+4. NATO and Air Power fundamentals, current RAF operations and aircraft: a revision sheet at the level the booklet expects.
+5. Fitness: current 2.4 km PJFT times for your age and sex.
+6. Ask your squadron or squadron for the **current OASC notes for guidance** and the **DAA familiarisation link**. Neither is online any more.
 
 ## Build ideas (after research)
 - An interview "knowledge quiz" mode (NATO, Air Power, aircraft, bases) once item 3 is researched.
