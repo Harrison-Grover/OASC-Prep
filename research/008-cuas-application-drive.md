@@ -10,7 +10,7 @@
   - Empty: OASC Diaries, the People Ops branch folder, the master notes, leaderless tips and several interview-topic notes.
   - No Media Ops material at all.
   - The current-operations and service-knowledge notes are dated (2020–22: Op RESCRIPT, then-CAS Wigston, Scampton CRC), so they're useful only as a structure for revision.
-  - I didn't read the "Recent successful CUAS applicants" doc, because it holds other people's personal details.
+  - The "Recent successful CUAS applicants" doc was read on 2026-12-07 at the user's request; personal details were deliberately left out of this file. It is only a contact list of past applicants who agreed to answer questions. It has one entry, for a Medical Officer (cadetship) route, and nothing about Media Ops. It contains no process information.
 
 ## 1. Remote filter interview (directly relevant to the Reserve Media Ops route, 005 §3)
 - **Format:**
