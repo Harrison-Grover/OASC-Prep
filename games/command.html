@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="common.css"></head>
+<body><main>
+<div class="card" id="setup">
+  <h2>Command Task &amp; Leaderless Exercise trainer</h2>
+  <p>Practise the thinking and the briefing behind hangar leadership tasks:</p>
+  <ol class="muted">
+    <li><b>Survey:</b> study the task card and diagram. You get 2 minutes.</li>
+    <li><b>Solve:</b> assign the equipment to each gap. This is checked against the rules.</li>
+    <li><b>Brief:</b> write or say your brief to the team in 90 seconds.</li>
+    <li><b>Execute:</b> something goes wrong, and you choose a response.</li>
+    <li><b>Debrief:</b> self-check against the leadership behaviours.</li>
+  </ol>
+  <div class="row"><label>Role <select id="role"><option value="lead">Command task (you lead)</option><option value="ll">Leaderless exercise (no appointed leader)</option></select></label><button id="go">Generate task</button></div>
+  <h3>Recent sessions</h3><div id="hist"></div>
+</div>
+<div id="play" hidden>
+  <div class="card"><div class="hud"><span>Phase <b id="ph"></b></span><span>Time <b id="t"></b></span></div>
+    <div id="diagram" class="center"></div><div id="card"></div></div>
+  <div class="card" id="stage"></div>
+</div>
+<div class="card" id="done" hidden></div>
+</main>
+<script src="common.js"></script>
+<script>
+OASC.mount({
+  title: 'Command Task',
+  about: `<p><b>What is known:</b> the official 2026 OASC booklet confirms a <b>leaderless exercise</b> and <b>command tasks</b> on the board day <i>[OFFICIAL]</i>. Secondary sources describe hangar obstacle tasks using planks, barrels and ropes, with out-of-bounds areas and penalties for rule breaches. Each candidate leads one task of about 15–30 min including survey and briefing <i>[COMMERCIAL]</i>.</p>
+  <p><b>Leadership advice</b> from first-hand accounts <i>[FIRST-HAND]</i>: direct, don't carry planks; brief clearly; re-task people as things change; don't try every idea; as a follower, offer ideas and then back the leader.</p>
+  <p>The brief structure follows the mission brief → back-brief → simple plan sequence used in MIOT's Practical Leadership Exercise. That is official RAF training practice, but not confirmed as OASC procedure <i>[OFFICIAL source; UNVERIFIED for OASC]</i>. The exact OASC rules and equipment are not published, so these tasks are original approximations.</p>`,
+  sources: [
+    'research/005 §2: RAF OASC/MIOT booklet 04/26 [OFFICIAL]',
+    'research/007 §3–4: Wikipedia; Grokipedia; CareerTestPrep 2026; How2Become [COMMERCIAL]',
+    'research/003 §C: Student Room; oascadvice blog [FIRST-HAND]'
+  ]
+});
+const $ = id => document.getElementById(id);
+const {rint, pick, shuffle} = OASC;
+OASC.historyTable('command', $('hist'), r => `${r.detail.role}: puzzle ${r.detail.puzzle ? '✔' : '✘'} · self-check ${r.score}/${r.detail.max}`);
+
+const TEAM = shuffle(['Amir','Beth','Callum','Dee','Ellis','Freya','Grant','Hollie']).slice(0, 5);
+const BEARING = 0.2; // metres of plank needed to rest on each support
+function makeTask() {
+  for (;;) {
+    const nGaps = rint(2, 3);
+    const gaps = Array.from({ length: nGaps }, () => +(rint(14, 30) / 10).toFixed(1)); // 1.4 - 3.0 m
+    const wide = rint(0, nGaps - 1); gaps[wide] = +(rint(36, 44) / 10).toFixed(1); // one gap needs two planks lashed
+    const planks = [];
+    // planks that can span the normal gaps, some exactly too short once bearing is included
+    for (let i = 0; i < nGaps + 1; i++) planks.push(+(rint(16, 34) / 10).toFixed(1));
+    planks.push(+(gaps.filter((_, i) => i !== wide).reduce((a, b) => Math.max(a, b), 0) + BEARING / 2).toFixed(1)); // a trap: looks long enough, isn't
+    const damaged = rint(0, planks.length - 1);
+    const t = { gaps, wide, planks, damaged, rope: 1, overlap: 0.6, load: pick(['a 25 kg ammunition box','a casualty on a stretcher','a full jerrycan that must stay upright']) };
+    if (solvable(t)) return t;
+  }
+}
+const spanOK = (L, w) => L >= w + 2 * BEARING - 1e-9;
+function solvable(t) {
+  const usable = t.planks.map((L, i) => ({ L, i })).filter(p => p.i !== t.damaged);
+  // planks are recovered and reused after each gap is crossed, so each gap is independent, but the rope allows only one lashed pair
+  return t.gaps.every((w, gi) => gi === t.wide
+    ? usable.some(a => usable.some(b => a.i !== b.i && spanOK(a.L + b.L - t.overlap, w)))
+    : usable.some(p => spanOK(p.L, w)))
+    // and not trivial: at least one ordinary gap where some usable plank is too short
+    && t.gaps.some((w, gi) => gi !== t.wide && usable.some(p => !spanOK(p.L, w)));
+}
+function diagram(t) {
+  const scale = 55, W = 40 + (t.gaps.reduce((a, b) => a + b, 0) + 1.2 * (t.gaps.length - 1) + 3) * scale; let x = 20;
+  let s = `<svg viewBox="0 0 ${W} 170" width="${Math.min(W, 900)}" style="max-width:100%"><rect x="0" y="120" width="${W}" height="40" fill="#5a1d1d"/><text x="${W / 2}" y="152" fill="#ffb3b3" font-size="12" text-anchor="middle">OUT OF BOUNDS: no person or equipment may touch the red floor</text>`;
+  const plat = (x0, w, lbl) => `<rect x="${x0}" y="80" width="${w}" height="40" fill="#3a4a5e" stroke="#93a4bb"/><text x="${x0 + w / 2}" y="104" fill="#e6edf5" font-size="12" text-anchor="middle">${lbl}</text>`;
+  s += plat(x, 1.5 * scale, 'START'); x += 1.5 * scale;
+  t.gaps.forEach((w, i) => { s += `<line x1="${x}" y1="70" x2="${x + w * scale}" y2="70" stroke="#ffc857" stroke-dasharray="4 3"/><text x="${x + w * scale / 2}" y="64" fill="#ffc857" font-size="13" text-anchor="middle">Gap ${i + 1}: ${w.toFixed(1)} m</text>`; x += w * scale;
+    if (i < t.gaps.length - 1) { s += plat(x, 1.2 * scale, `Stand ${i + 1}`); x += 1.2 * scale; } });
+  s += plat(x, 1.5 * scale, 'FINISH');
+  return s + '</svg>';
+}
+let T, timer, data = {};
+function phase(p) { $('ph').textContent = p; }
+$('go').onclick = () => {
+  T = makeTask(); data = { role: $('role').value };
+  $('setup').hidden = true; $('play').hidden = false; $('diagram').innerHTML = diagram(T);
+  $('card').innerHTML = `<h3>Task card</h3>
+  <p><b>Task:</b> get your team of 5 (${TEAM.join(', ')}) and <b>${T.load}</b> from START to FINISH in 15 minutes.</p>
+  <p><b>Equipment:</b> ${T.planks.map((L, i) => `Plank ${String.fromCharCode(65 + i)} (${L.toFixed(1)} m)`).join(', ')}; 1 rope; 1 barrel.</p>
+  <p><b>Rules:</b></p><ol>
+    <li>No person or piece of equipment may touch the red floor. Penalty: the person and anything they carry return to START.</li>
+    <li>A plank must rest at least <b>${BEARING} m</b> on each support. A plank that bridges a gap therefore needs to be gap + ${(2 * BEARING).toFixed(1)} m long.</li>
+    <li>Two planks may be lashed end-to-end with the rope, overlapping by <b>${T.overlap} m</b>. There is only one rope, so only one lashed pair is possible.</li>
+    <li><b>Plank ${String.fromCharCode(65 + T.damaged)} is cracked and must not be used.</b></li>
+    <li>Planks may be recovered and reused once everyone and the load have crossed a gap.</li>
+    <li>The barrel may only stand on a platform or stand.</li>
+  </ol>`;
+  survey();
+};
+function survey() {
+  phase('1 Survey'); $('stage').innerHTML = `<p>Study the task card. Spot the <b>crux</b> (the hardest gap), the <b>trap</b> rules, and how many planks each gap needs.</p><button id="ready">I'm ready to plan</button>`;
+  timer = OASC.countdown(120, s => $('t').textContent = OASC.fmtTime(s), solve); $('ready').onclick = () => { timer.stop(); solve(); };
+}
+function solve() {
+  phase('2 Solve'); const opts = ['', ...T.planks.map((L, i) => String.fromCharCode(65 + i))];
+  const sel = (id) => `<select id="${id}">${opts.map(o => `<option value="${o}">${o ? 'Plank ' + o : '—'}</option>`).join('')}</select>`;
+  $('stage').innerHTML = `<h3>Assign planks to each gap</h3><p class="muted">For a gap that needs two lashed planks, choose both. Otherwise leave the second box as —.</p>
+  ${T.gaps.map((w, i) => `<p>Gap ${i + 1} (${w.toFixed(1)} m): ${sel('g' + i + 'a')} + ${sel('g' + i + 'b')}</p>`).join('')}<button id="chk">Check against the rules</button><div id="res"></div>`;
+  timer = OASC.countdown(180, s => $('t').textContent = OASC.fmtTime(s), () => $('chk').click());
+  $('chk').onclick = () => { timer.stop(); const idx = v => v ? v.charCodeAt(0) - 65 : null; const msgs = []; let ropes = 0;
+    T.gaps.forEach((w, i) => { const a = idx($('g' + i + 'a').value), b = idx($('g' + i + 'b').value); const used = [a, b].filter(v => v !== null);
+      if (!used.length) { msgs.push(`✘ Gap ${i + 1}: no plank assigned.`); return; }
+      if (used.includes(T.damaged)) msgs.push(`✘ Gap ${i + 1}: plank ${String.fromCharCode(65 + T.damaged)} is cracked (rule 4).`);
+      if (used.length === 2 && a === b) { msgs.push(`✘ Gap ${i + 1}: the same plank chosen twice.`); return; }
+      const span = used.length === 2 ? T.planks[a] + T.planks[b] - T.overlap : T.planks[used[0]]; if (used.length === 2) ropes++;
+      msgs.push(spanOK(span, w) ? `✔ Gap ${i + 1}: span ${span.toFixed(1)} m ≥ ${(w + 2 * BEARING).toFixed(1)} m needed.` : `✘ Gap ${i + 1}: span ${span.toFixed(1)} m < ${(w + 2 * BEARING).toFixed(1)} m needed (gap + bearing at both ends${used.length === 2 ? ', minus the lashing overlap' : ''}).`); });
+    if (ropes > 1) msgs.push('✘ Only one rope, so only one lashed pair is possible (rule 3).');
+    data.puzzle = msgs.every(m => m.startsWith('✔'));
+    // worked solution
+    const usable = T.planks.map((L, i) => ({ L, i })).filter(p => p.i !== T.damaged);
+    const sol = T.gaps.map((w, gi) => { if (gi === T.wide) { for (const a of usable) for (const b of usable) if (a.i < b.i && spanOK(a.L + b.L - T.overlap, w)) return `Gap ${gi + 1}: lash ${String.fromCharCode(65 + a.i)} + ${String.fromCharCode(65 + b.i)} = ${(a.L + b.L - T.overlap).toFixed(1)} m`; }
+      const p = usable.filter(p => spanOK(p.L, w)).sort((x, y) => x.L - y.L)[0]; return `Gap ${gi + 1}: plank ${String.fromCharCode(65 + p.i)} (${p.L.toFixed(1)} m), the shortest that works, which keeps longer planks free`; });
+    $('res').innerHTML = `<div class="card">${msgs.map(m => `<p class="${m[0] === '✔' ? 'good' : 'bad'}">${m}</p>`).join('')}<p class="muted"><b>One valid solution:</b><br>${sol.join('<br>')}</p><button id="tobrief">${data.role === 'lead' ? 'Brief your team' : 'Contribute to the group'}</button></div>`;
+    $('tobrief').onclick = brief; };
+}
+function brief() {
+  phase(data.role === 'lead' ? '3 Brief' : '3 Contribute');
+  $('stage').innerHTML = data.role === 'lead'
+    ? `<h3>Brief the team: 90 seconds. Say it out loud as you type.</h3><p class="muted">Structure: <b>Aim</b> → <b>Plan</b> (sequence) → <b>Roles</b> (name each person: ${TEAM.join(', ')}) → <b>Rules &amp; safety</b> → <b>Timings &amp; checkpoints</b> → "Any questions?" Then ask one person to <b>back-brief</b> the plan.</p><textarea id="br">Aim:\nPlan:\nRoles:\nRules & safety:\nTimings:\nQuestions / back-brief:</textarea><button id="go2">Start the task</button>`
+    : `<h3>Leaderless: no one is in charge. You have 90 seconds.</h3><p class="muted">Write the idea you would put to the group, how you would make sure others are heard, and how you would support whoever emerges as leader.</p><textarea id="br">My idea:\nHow I'd bring others in:\nHow I'd support the emerging leader:</textarea><button id="go2">Start the task</button>`;
+  timer = OASC.countdown(90, s => $('t').textContent = OASC.fmtTime(s), () => $('go2').click());
+  $('go2').onclick = () => { timer.stop(); data.brief = $('br').value; inject(); };
+}
+function inject() {
+  phase('4 Execute: a problem');
+  const inj = pick([
+    [`${TEAM[2]} steps onto the red floor while passing the load.`, ['Stop, re-state the rule, send them and the load back to START as the penalty, then re-sequence with a spotter', 'Ignore it and keep going, since time is short', 'Do that part yourself so it isn\'t repeated', 'Abandon that gap and try a different route'], 0, 'Apply the rule openly and fairly (integrity), then fix the cause, e.g. a spotter. Doing it yourself takes you out of the leader role.'],
+    [`With 4 minutes left, only half the team is across.`, ['Re-prioritise: tell the team the new aim (e.g. load plus as many people as possible), re-task people to parallel jobs, and give a time check', 'Tell everyone to hurry up', 'Start the plan again from the beginning', 'Take over the plank-carrying yourself'], 0, 'Adapt the plan and communicate a clear, achievable revised aim. The board looks at how you lead under pressure, not only whether you finish.'],
+    [`${TEAM[4]} suggests a completely different method half-way through.`, ['Listen briefly, judge it against time and risk, decide, explain why, and keep the team moving', 'Try their idea straight away to keep them happy', 'Tell them to be quiet and follow orders', 'Put it to a full group vote'], 0, 'Being receptive but decisive is the balance the advice points to. Trying every idea wastes time (first-hand advice, research/003 §C).'],
+    [`The lashed planks start to slip apart.`, ['Halt that crossing, check the lashing with two people, re-brief the crossing order, then continue', 'Keep going quickly before it fails', 'Remove the rope and use one plank', 'Send the lightest person across first to test it'], 0, 'Safety first, then a quick fix and a re-brief. A deliberate pause is better than an injury or a penalty.']
+  ]);
+  const ord = shuffle(inj[1].map((t, i) => ({ t, ok: i === inj[2] })));
+  $('stage').innerHTML = `<h3>${inj[0]}</h3><p class="muted">Choose the best leader response. You have 30 seconds.</p><div class="options" id="io"></div><p id="iw"></p>`;
+  let ans = false;
+  timer = OASC.countdown(30, s => $('t').textContent = OASC.fmtTime(s), () => { if (!ans) { ans = true; data.inject = false; $('iw').innerHTML = `<span class="bad">Too slow.</span> ${inj[3]}<br><button id="db">Debrief</button>`; $('db').onclick = debrief; } });
+  OASC.choices($('io'), ord.map(o => ({ label: o.t, correct: o.ok })), ok => { if (ans) return; ans = true; timer.stop(); data.inject = ok; $('iw').innerHTML = `${ok ? '<span class="good">✔</span>' : '<span class="bad">✘</span>'} ${inj[3]} <i>[heuristic from first-hand advice; UNVERIFIED as official scoring]</i><br><button id="db">Debrief</button>`; $('db').onclick = debrief; });
+}
+function debrief() {
+  phase('5 Debrief'); $('t').textContent = '–';
+  const checks = data.role === 'lead'
+    ? ['My brief stated a clear aim', 'I gave every team member a named role', 'I stated the key rules (red floor, cracked plank, bearing)', 'I gave timings or a checkpoint', 'I asked for questions or a back-brief', 'I planned to direct rather than carry equipment', 'I planned how I would monitor and re-task', 'I handled the problem calmly and explained my decision']
+    : ['I offered a concrete idea early', 'I built on or improved someone else\'s idea', 'I brought a quieter member in', 'I backed the emerging leader once a plan was chosen', 'I watched for rule breaches and safety', 'I did not argue after a decision was made'];
+  $('stage').innerHTML = `<h3>Self-check</h3><p class="muted">Tick only what your brief and decisions actually showed. Assessors score what they can see (research/001 §3).</p>${checks.map(c => `<label style="display:block"><input type="checkbox" class="ck"> ${c}</label>`).join('')}
+  <details class="info" style="margin-top:10px"><summary>Your brief</summary><pre style="white-space:pre-wrap">${(data.brief || '').replace(/</g, '&lt;')}</pre></details><button id="sv">Save</button>`;
+  $('sv').onclick = () => { const n = [...document.querySelectorAll('.ck')].filter(c => c.checked).length;
+    OASC.record('command', { score: n, accuracy: OASC.pct(n, checks.length), detail: { max: checks.length, role: data.role === 'lead' ? 'Command' : 'Leaderless', puzzle: data.puzzle, inject: data.inject } });
+    $('play').hidden = true; $('done').hidden = false; $('done').innerHTML = `<h2>Saved</h2><p>Puzzle: ${data.puzzle ? '✔ solved within the rules' : '✘ broke a rule. Re-read the task card next time'} · Problem: ${data.inject ? '✔' : '✘'} · Self-check: ${n}/${checks.length}</p><button onclick="location.reload()">New task</button>`; };
+}
+</script></body></html>

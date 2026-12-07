@@ -4,14 +4,12 @@ These are static HTML/JS pages with no build step and no dependencies. Open `ind
 
 | File | Trains | Evidence |
 |---|---|---|
-| `planning.html` | Individual / Group Planning Exercise | research/003 §B |
-| `board.html` | Interview, Group Discussion, STAR story bank | research/003 §A, §D |
-| `sdt.html` | Speed/distance/time (planning maths, CBAT ANT) | research/002, 003 |
-| `instruments.html` | Instrument Comprehension | research/002 |
-| `digits.html` | Digit Recognition | research/002 |
-| `vigilance.html` | Vigilance | research/002 |
-| `tracking.html` | Sensory-motor tracking (keyboard or joystick) | research/002 |
-| `bearings.html` | Angles, bearings, directions | research/002 |
-| `numerical.html` | Mental arithmetic, table reading | research/002 |
+| `planning.html` | Planning exercise: individual (20 min study + questioning) or group (15 min study + 20 min discussion + questioning) | research/005, 007 §2, 003 §B |
+| `command.html` | Command tasks and leaderless exercise: task card, rules-checked plank puzzle, brief, mid-task problem | research/005, 007 §3–4, 003 §C |
+| `board.html` | Interview (Part 1/Part 2, official 2026 topics, Media Ops, filter interview), discussion exercise, STAR story bank | research/005 §2–3, 007 §1, §5, 003 |
+| `sdt.html` | Speed/distance/time for planning timings | research/003 §B |
+| `daa.html` + `daa-gen.js` | DAA: all 8 timed parts (128 questions), full mock or single part | research/006 |
+| `numerical.html` | Mental arithmetic, table reading | research/002, 006 |
+| `instruments.html`, `digits.html`, `vigilance.html`, `tracking.html`, `bearings.html` | CBAT (aircrew only) | research/002 |
 
-The full mapping is in research/004. Every game shows its sources in an "About this exercise & sources" panel. The games are training approximations, not the real tests.
+Every game shows its sources in an "About this exercise & sources" panel. The games are training approximations, not the real tests.

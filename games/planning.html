@@ -12,7 +12,8 @@
     <li><b>Curveball:</b> the situation changes, and you have 2 minutes to re-plan.</li>
     <li><b>Debrief:</b> see the worked best solution and score yourself against the checklist.</li>
   </ol>
-  <div class="row"><label>Study + plan time <select id="len"><option value="900">15 min</option><option value="1200" selected>20 min</option><option value="600">10 min (hard)</option></select></label><button id="go">Generate scenario</button></div>
+  <div class="row"><label>Format <select id="mode"><option value="ind" selected>Individual: 20 min study, then about 10 min of board questions</option><option value="grp">Group: 15 min study, 20 min syndicate discussion (with friends), then questions</option><option value="hard">Hard: 10 min study</option></select></label><button id="go">Generate scenario</button></div>
+  <p class="muted">Formats as reported by How2Become (research/007 §2) <i>[COMMERCIAL]</i>. In the group version, assessors watch the 20-minute leaderless discussion for influence, judgement, involvement, co-operation and numeracy. Print the brief or share your screen with friends.</p>
   <h3>Recent sessions</h3><div id="hist"></div>
 </div>
 <div id="play" hidden>
@@ -139,14 +140,27 @@ $('go').onclick=()=>{
   phase('1–2 Study & plan');
   $('stage').innerHTML = `<h3>Your plan</h3><p class="muted">Use the structure: <b>Aim · Priorities · Constraints · Options (with timings) · Chosen plan · Contingencies</b></p>
   <textarea id="plan">Aim:\nPriorities:\nConstraints:\nOptions (with timings):\nChosen plan:\nContingencies:\n</textarea><p><button id="sub">Submit plan to the board</button></p>`;
-  timer = OASC.countdown(+$('len').value, s=>$('t').textContent=OASC.fmtTime(s), ()=>$('sub').click());
-  $('sub').onclick = () => { timer.stop(); window._plan=$('plan').value; timings(); };
+  const mode = $('mode').value; window._mode = mode;
+  const study = {ind:1200, grp:900, hard:600}[mode];
+  timer = OASC.countdown(study, s=>$('t').textContent=OASC.fmtTime(s), ()=>$('sub').click());
+  $('sub').onclick = () => { timer.stop(); window._plan=$('plan').value; mode==='grp' ? groupPhase() : timings(); };
 };
+function groupPhase(){
+  phase('2b Syndicate discussion (no chair)');
+  $('stage').innerHTML = `<h3>Group discussion: 20 minutes</h3><p>Agree one plan as a syndicate. Nobody is in charge. Reported assessed qualities: <b>influence, perception, comprehension, judgement, involvement, co-operation, numeracy</b> <i>[COMMERCIAL: How2Become]</i>.</p>
+  <ul class="muted"><li>Put your numbers on the table early and invite others to check them.</li><li>Use names when you build on a point. Bring in quieter members.</li><li>Keep track of time out loud ("10 minutes left, can we agree task 1?").</li><li>Expect a problem to be introduced part-way through.</li></ul>
+  <p id="inj" class="warn"></p><button id="gdone">Discussion finished</button>`;
+  setTimeout(()=>{ const el=$('inj'); if (el) el.textContent = 'INJECT: ' + curveball(S); }, 10*60*1000);
+  timer = OASC.countdown(1200, s=>$('t').textContent=OASC.fmtTime(s), ()=>$('gdone').click());
+  $('gdone').onclick = () => { timer.stop(); timings(); };
+}
 function timings(){
-  phase('3 Board questions: timings');
-  $('stage').innerHTML = `<h3>Board: "Talk me through your timings."</h3>${SOL.tq.map((x,i)=>`<p>${x.q} <input id="tq${i}" type="text" inputmode="numeric" style="width:110px"></p>`).join('')}<button id="chk">Answer</button>`;
-  timer = OASC.countdown(120, s=>$('t').textContent=OASC.fmtTime(s), ()=>$('chk').click());
-  $('chk').onclick = () => { timer.stop();
+  phase('3 Board questions: timings and rejected options');
+  const B=S.th.base, [p0,p1,p2]=S.names;
+  $('stage').innerHTML = `<h3>Board: "Talk me through your timings."</h3>${SOL.tq.map((x,i)=>`<p>${x.q} <input id="tq${i}" type="text" inputmode="numeric" style="width:110px"></p>`).join('')}
+  <h3>Board: "Why didn't you use the quad bike for both tasks? And why not walk to ${p2}?"</h3><p class="muted">The board questions chosen <b>and rejected</b> solutions (research/007 §2). Give the numbers.</p><textarea id="rej" style="min-height:90px"></textarea><button id="chk">Answer</button>`;
+  timer = OASC.countdown(300, s=>$('t').textContent=OASC.fmtTime(s), ()=>$('chk').click());
+  $('chk').onclick = () => { timer.stop(); window._rej = $('rej').value;
     window._timing = SOL.tq.map((x,i)=>{ const v=parseFloat($('tq'+i).value); if (isNaN(v)) return false;
       if (x.clock){ const toM=c=>Math.floor(c/100)*60+c%100; return Math.abs(toM(v)-toM(x.a))<=x.tol; } return Math.abs(v-x.a)<=x.tol; });
     curve(); };
@@ -156,20 +170,22 @@ function curve(){
   const cb = curveball(S); window._cb=cb;
   $('stage').innerHTML = `<h3>Board: "${cb}"</h3><textarea id="cbans" placeholder="Your revised plan..."></textarea><button id="cbsub">Answer</button>`;
   $('cbans').focus();
-  timer = OASC.countdown(120, s=>$('t').textContent=OASC.fmtTime(s), ()=>$('cbsub').click());
+  timer = OASC.countdown(180, s=>$('t').textContent=OASC.fmtTime(s), ()=>$('cbsub').click());
   $('cbsub').onclick = () => { timer.stop(); window._cbans=$('cbans').value; debrief(); };
 }
 function debrief(){
   phase('5 Debrief'); $('t').textContent='–';
   const tOK = window._timing.filter(Boolean).length;
   const checks = ['Stated a clear aim','Prioritised (life and safety first, then deadlines)','Identified the key constraints (road-only vehicle, deadlines, seats)','Compared at least two options with timings',
-    'Split the assets so both deadlines are met','Gave times as clock times','Stated at least two contingencies','Handled the curveball with a concrete alternative, not a vague one','Kept a communications / command plan'];
+    'Split the assets so both deadlines are met','Gave times as clock times','Stated at least two contingencies','Handled the curveball with a concrete alternative, not a vague one','Kept a communications / command plan','Justified the rejected options with numbers when questioned'];
   $('stage').innerHTML = `<h3>Timing answers: ${tOK}/${SOL.tq.length}</h3>
   <ul>${SOL.tq.map((x,i)=>`<li class="${window._timing[i]?'good':'bad'}">${x.q} → ${x.clock?String(x.a).padStart(4,'0'):x.a}</li>`).join('')}</ul>
   <h3>Worked solution</h3>${SOL.lines.map(l=>`<p>${l}</p>`).join('')}
   <h3>Self-assessment</h3><p class="muted">Compare your plan with the worked solution. Tick only what you <i>actually wrote or said</i>, because assessors can only score what they observe (research/001 §3).</p>
   ${checks.map((c,i)=>`<label style="display:block"><input type="checkbox" class="ck"> ${c}</label>`).join('')}
-  <details class="info" style="margin-top:12px"><summary>Your plan and curveball answer</summary><pre style="white-space:pre-wrap">${(window._plan||'').replace(/</g,'&lt;')}\n\nCurveball: ${window._cb}\n${(window._cbans||'').replace(/</g,'&lt;')}</pre></details>
+  <details class="info" style="margin-top:12px"><summary>Your plan and curveball answer</summary><pre style="white-space:pre-wrap">${(window._plan||'').replace(/</g,'&lt;')}\n\nWhy options were rejected: ${(window._rej||"").replace(/</g,"&lt;")}
+
+Curveball: ${window._cb}\n${(window._cbans||'').replace(/</g,'&lt;')}</pre></details>
   <button id="fin">Save session</button>`;
   $('fin').onclick = () => { const self=[...document.querySelectorAll('.ck')].filter(c=>c.checked).length;
     OASC.record('planning',{score: self+tOK, accuracy:OASC.pct(self+tOK, checks.length+SOL.tq.length), detail:{max:checks.length+SOL.tq.length, timing:tOK, tq:SOL.tq.length, theme:S.th.name}});

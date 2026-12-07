@@ -5,6 +5,17 @@
 <div class="card" id="setup">
   <h2>Interview &amp; Group Discussion trainer</h2>
   <div class="row">
+    <label>Question set <select id="qset">
+      <option value="ALL">All questions</option>
+      <option value="P1">Part 1: achievements</option>
+      <option value="P2">Part 2: motivation &amp; RAF knowledge</option>
+      <option value="OFF">Official 2026 topics (NATO, Air Power, roles, training…)</option>
+      <option value="MED">Media Operations Officer</option>
+      <option value="FIL">Remote Officer Filter Interview</option>
+    </select></label>
+    <label>Discussion format <select id="gdfmt"><option value="3">3 topics × 5 min</option><option value="1">1 topic × 15 min</option></select></label>
+  </div>
+  <div class="row" style="margin-top:10px">
     <button id="iv">Interview question drill</button>
     <button id="gd" class="secondary">Group discussion topic</button>
     <button id="sb" class="secondary">My STAR story bank</button>
@@ -18,9 +29,10 @@
 <script>
 OASC.mount({
   title: 'Interview & Group Discussion',
-  about: `<p><b>Interview:</b> about 30–45 min with two officers. It covers past achievements, motivation, knowledge of the RAF and your branch, and current affairs. Expect pushback. The filter interview includes a mandatory question about taking life. Prep sites recommend STAR answers.</p>
+  about: `<p><b>Official (RAF OASC booklet 04/26):</b> the interview also covers further training for the role, specialisation, what the role involves and how it relates to military operations, NATO, the RAF roles, Air Power and wider current affairs, "at the level of detail that will be expected".</p><p><b>Interview:</b> about 30–45 min with two officers. It covers past achievements, motivation, knowledge of the RAF and your branch, and current affairs. Expect pushback. The filter interview includes a mandatory question about taking life. Prep sites recommend STAR answers.</p>
   <p><b>Group discussion:</b> a syndicate of about 4–8 discusses general or controversial topics for about 5 min each. Assessors look at communication, listening, influence and teamwork. Research shows speaking time drives perceived leadership. But assessors are warned against rewarding domination, so practise <i>visible, useful</i> contributions.</p>`,
   sources: [
+    'research/005 §2: RAF OASC/MIOT booklet 04/26 interview topics [OFFICIAL]; research/005 §3: Media Ops role page [OFFICIAL]',
     'research/003 §A, §D: question and topic lists (jobtestprep 2026; how2become 2020/2024; Halldale 2022) [COMMERCIAL]',
     'MacLaren et al. (2020) Leadership Quarterly 31(5) 101409, "babble hypothesis" [ACADEMIC]',
     'Arthur et al. (2003) Personnel Psychology 56(1): assessment-centre dimensions [ACADEMIC]'
@@ -30,24 +42,48 @@ const $ = id => document.getElementById(id);
 const {pick, shuffle} = OASC;
 OASC.historyTable('board', $('hist'), r => `${r.detail.mode}: ${r.detail.item} · self ${r.score}/${r.detail.max}`);
 
-// Each question carries its source tag (see research/003 §D)
+// Each question: [question, competency/topic, source, set]. Sets: P1 = Part 1 achievements, P2 = Part 2 motivation/knowledge,
+// OFF = topics listed in the official RAF OASC booklet 04/26 (research/005 §2), MED = Media Ops (official role page), FIL = filter interview.
 const Q = [
-  ['Why the RAF, and not the Royal Navy or the Army?','Motivation','how2become 2020'],
-  ['Why this branch? What does its training and career path look like?','Motivation / knowledge','jobtestprep 2026'],
-  ['What contact have you had with the RAF so far?','Motivation','how2become 2020'],
-  ['What do you think will be the hardest part of Initial Officer Training, and how will you cope?','Resilience','how2become 2020'],
-  ['What makes a good team player? Give an example from your own experience.','Teamwork','jobtestprep 2026'],
-  ['Tell us about a time you led a team. What went well, and what would you do differently?','Leadership','jobtestprep 2026 (achievements section)'],
-  ['What is the role of modern air power, including in peacekeeping?','Military awareness','jobtestprep 2026'],
-  ['Give us a news story from each of three continents, and why it matters to the UK.','Current affairs','how2become 2020'],
-  ['What do you know about RAF history?','Knowledge','how2become 2020'],
-  ['Name some current RAF aircraft types and their roles.','Knowledge','how2become 2020'],
-  ['Where are the main RAF stations, at home and overseas?','Knowledge','how2become 2020'],
-  ['Are you prepared to take the life of an enemy, and to be put in harm\'s way yourself?','Commitment','jobtestprep 2026; Halldale 2022 (mandatory warfare question)'],
-  ['How old were you yesterday, in years, months and days?','Mental agility','jobtestprep 2026'],
-  ['Tell us about a setback or failure, and what you learned from it.','Resilience','jobtestprep 2026 (confidence & resilience competency)'],
-  ['Describe a time you had to persuade people who disagreed with you.','Influence','jobtestprep 2026 (influence competency)'],
-  ['Tell us about a time you showed integrity when it was difficult.','Integrity','how2become 2020 (integrity competency)']
+  ['Why the RAF, and not the Royal Navy or the Army?','Motivation','how2become 2020','P2'],
+  ['Why this branch? What does its training and career path look like?','Motivation / knowledge','jobtestprep 2026','P2'],
+  ['What contact have you had with the RAF so far?','Motivation','how2become 2020','P2'],
+  ['What do you think will be the hardest part of Initial Officer Training, and how will you cope?','Resilience','how2become 2020','P2'],
+  ['What makes a good team player? Give an example from your own experience.','Teamwork','jobtestprep 2026','P1'],
+  ['Tell us about a time you led a team. What went well, and what would you do differently?','Leadership','jobtestprep 2026 (achievements section)','P1'],
+  ['What is the role of modern air power, including in peacekeeping?','Air Power','jobtestprep 2026; RAF booklet 04/26 topic','OFF'],
+  ['Give us a news story from each of three continents, and why it matters to the UK.','Current affairs','how2become 2020; RAF booklet 04/26 topic','OFF'],
+  ['What do you know about RAF history?','Knowledge','how2become 2020','P2'],
+  ['Name some current RAF aircraft types and their roles.','RAF roles','how2become 2020','P2'],
+  ['Where are the main RAF stations, at home and overseas?','Knowledge','how2become 2020','P2'],
+  ['Are you prepared to take the life of an enemy, and to be put in harm\'s way yourself?','Commitment','jobtestprep 2026; Halldale 2022 (mandatory warfare question)','FIL'],
+  ['How old were you yesterday, in years, months and days?','Mental agility','jobtestprep 2026','P2'],
+  ['Tell us about a setback or failure, and what you learned from it.','Resilience','jobtestprep 2026 (confidence & resilience competency)','P1'],
+  ['Describe a time you had to persuade people who disagreed with you.','Influence','jobtestprep 2026 (influence competency)','P1'],
+  ['Tell us about a time you showed integrity when it was difficult.','Integrity','how2become 2020 (integrity competency)','P1'],
+  ['Talk us through your achievements at school, college or university.','Achievements','CompleteCommando 2026, paraphrasing RAF guidance (Part 1)','P1'],
+  ['What have you achieved in sport, and what did it teach you?','Achievements','CompleteCommando 2026 (Part 1)','P1'],
+  ['Tell us about your work experience or employment, and a responsibility you held.','Achievements','CompleteCommando 2026 (Part 1)','P1'],
+  ['What do you do in your community or in organisations such as cadets, Scouts or volunteering?','Achievements','CompleteCommando 2026 (Part 1)','P1'],
+  ['After Initial Officer Training, what further training will you do for your role?','Further training','RAF booklet 04/26 topic','OFF'],
+  ['What opportunities for specialisation are there as your career progresses?','Specialisation','RAF booklet 04/26 topic','OFF'],
+  ['What does your chosen role involve, and how does it relate to military operations?','Role & operations','RAF booklet 04/26 topic','OFF'],
+  ['What is NATO, and why does it matter to the UK and the RAF?','NATO','RAF booklet 04/26 topic','OFF'],
+  ['How does the RAF contribute to NATO at the moment?','NATO','RAF booklet 04/26 topic','OFF'],
+  ['Tell us about RAF roles other than your own, and how they work with yours.','RAF roles','RAF booklet 04/26 topic','OFF'],
+  ['What is air power? What can it do that land and sea power cannot?','Air Power','RAF booklet 04/26 topic','OFF'],
+  ['What is a current affairs issue affecting UK defence right now, and what is your view?','Current affairs','RAF booklet 04/26 topic','OFF'],
+  ['What does Modular Initial Officer Training involve?','Further training','RAF booklet 04/26 (MIOT modules)','OFF'],
+  ['What does a Media Operations Officer do?','Media Ops','RAF Media Operations Officer role page (2026)','MED'],
+  ['Why do the Armed Forces need media operations? What happens if the RAF\'s actions are not "communicated and understood"?','Media Ops','RAF role page wording (2026)','MED'],
+  ['What is a Mobile News Team, and what would you do as its leader?','Media Ops','RAF role page lists "Mobile News Team Leader"','MED'],
+  ['Talk us through a piece in your portfolio that you are proud of. Who was it for, and what made it work?','Media Ops','RAF role page requires a portfolio of published material','MED'],
+  ['A journalist asks you about an incident on an operation that is still developing. What do you do?','Media Ops','scenario based on the role description [UNVERIFIED as an actual board question]','MED'],
+  ['Give an example of good, and of poor, defence or government communications from the news.','Media Ops','current-affairs topic + role [UNVERIFIED as an actual board question]','MED'],
+  ['The Reserve commitment is 27 days a year and up to 6 months\' deployment. How will you fit that around your work?','Commitment','RAF role page (2026)','MED'],
+  ['Why do you want to be an officer rather than join in the ranks?','Motivation','filter-interview style [UNVERIFIED content]','FIL'],
+  ['What do you understand about the commitment you are making?','Commitment','filter-interview style [UNVERIFIED content]','FIL'],
+  ['What would you do if you were not selected?','Resilience','filter-interview style [UNVERIFIED content]','FIL']
 ];
 const TOPICS = [
   ['Would a universal basic income solve poverty, or cause stagnation?','how2become 2024'],
@@ -65,7 +101,7 @@ const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":
 const show = h => { $('setup').hidden=true; $('stage').hidden=false; $('stage').innerHTML=h + '<p><button class="secondary" onclick="location.reload()">Back</button></p>'; };
 
 $('iv').onclick = () => {
-  const [q,comp,src] = pick(Q);
+  const set = $('qset').value; const [q,comp,src] = pick(Q.filter(x => set==='ALL' || x[3]===set));
   const stories = store.get().filter(s=>s.comp===comp);
   show(`<div class="hud"><span>Think <b id="t1">0:20</b></span><span>Answer <b id="t2">2:00</b></span></div>
   <p class="big" style="font-size:1.4rem">"${q}"</p><p class="muted">Competency: ${comp} · source: ${src}</p>
@@ -78,13 +114,14 @@ $('iv').onclick = () => {
   document.addEventListener('click', e=>{ if(e.target.id==='save'){ const n=[...document.querySelectorAll('.ck')].filter(c=>c.checked).length; OASC.record('board',{score:n, detail:{mode:'Interview', item:comp, max:6}}); location.reload(); } });
 };
 $('gd').onclick = () => {
-  const [t,src] = pick(TOPICS);
-  show(`<div class="hud"><span>Prep <b id="t1">1:00</b></span><span>Discuss <b id="t2">5:00</b></span></div>
-  <p class="big" style="font-size:1.4rem">"${t}"</p><p class="muted">Source: ${src}</p>
+  const nT = +$('gdfmt').value; const picks = shuffle(TOPICS).slice(0, nT); const [t,src] = picks[0]; const total = 900;
+  show(`<div class="hud"><span>Prep <b id="t1">1:00</b></span><span>Discuss <b id="t2">15:00</b></span><span id="tn"></span></div>
+  <p class="muted">Format: ${nT === 3 ? 'three topics of about 5 minutes each (older candidate accounts, research/003 §A)' : 'one topic for about 15 minutes'}. Sources disagree on the current format (research/007 §1).</p>
+  ${picks.map(([tt,ss],i)=>`<p class="big" style="font-size:1.3rem">${nT>1?`Topic ${i+1}: `:''}"${tt}"</p><p class="muted">Source: ${ss}</p>`).join('')}
   <h3>Plan (60 s)</h3><p class="muted">1. Define the question → 2. one argument for and one against, each with evidence → 3. your position → 4. a question to bring others in → 5. a closing summary line.<br><i>A training heuristic [UNVERIFIED]. The behaviours it targets are the assessed GD qualities in research/003 §A.</i></p>
   <h3>Behaviours to show</h3><ul class="muted"><li>Speak early. Being seen to contribute matters [MacLaren 2020].</li><li>Build on others by name ("Building on Sam's point…").</li><li>Bring in a quiet member.</li><li>Change your mind if given good evidence, and say so.</li><li>Summarise the group's position near the end.</li></ul>
   <div id="chk" hidden><h3>Self-check (with a group, or alone talking through both sides)</h3>${['Made a point in the first minute','Used evidence or an example','Built on someone else\'s point','Invited someone else in','Did not interrupt or dominate','Summarised or moved the group to a conclusion'].map(c=>`<label style="display:block"><input type="checkbox" class="ck"> ${c}</label>`).join('')}<button id="save">Save</button></div>`);
-  OASC.countdown(60, s=>$('t1').textContent=OASC.fmtTime(s), ()=>{ OASC.countdown(300, s=>$('t2').textContent=OASC.fmtTime(s), ()=>{}); $('chk').hidden=false; });
+  OASC.countdown(60, s=>$('t1').textContent=OASC.fmtTime(s), ()=>{ OASC.countdown(total, s=>{ $('t2').textContent=OASC.fmtTime(s); if (nT===3) { const el=$('tn'); if (el) el.innerHTML = `Now: <b>Topic ${Math.min(3, Math.floor((total - s) / 300) + 1)}</b>`; } }, ()=>{}); $('chk').hidden=false; });
   document.addEventListener('click', e=>{ if(e.target.id==='save'){ const n=[...document.querySelectorAll('.ck')].filter(c=>c.checked).length; OASC.record('board',{score:n, detail:{mode:'GD', item:t.slice(0,40)+'…', max:6}}); location.reload(); } });
 };
 $('sb').onclick = () => {

@@ -4,23 +4,32 @@
 <body>
 <header class="top"><a class="brand" href="index.html">OASC<span>Prep</span></a><h1>Training exercises</h1></header>
 <main>
-<div class="card"><p>Training exercises for the RAF Officer and Aircrew Selection Centre. Each one lists, under <i>About this exercise &amp; sources</i>, which part of selection it trains and the evidence for it. These are <b>training approximations</b>, not the real tests. Progress is saved only in this browser.</p></div>
+<div class="card"><p>Training for RAF officer selection. Each exercise shows, under <i>About this exercise &amp; sources</i>, which stage it trains and the evidence behind it. These are <b>training approximations</b>, not the real tests. Progress is saved only in this browser.</p>
+<p class="muted">According to the official RAF booklet (04/26), an OASC Board contains a formal interview, a discussion exercise, a planning exercise, a leaderless exercise and command tasks, typically in one day.</p></div>
 
-<h2>Board day (all officer candidates)</h2>
+<h2>1 · OASC board day (all officer candidates)</h2>
 <div class="grid">
-  <a class="tile" href="planning.html"><h3>Planning Exercise</h3><p>Generated map scenarios, timing questions from the board, a curveball, then a worked debrief.</p><span class="tag">Individual / Group Planning</span></a>
-  <a class="tile" href="board.html"><h3>Interview &amp; Group Discussion</h3><p>Timed question drills, discussion topics with a structure, and a STAR story bank mapped to competencies.</p><span class="tag">Interview</span><span class="tag">Group Discussion</span></a>
-  <a class="tile" href="sdt.html"><h3>Speed / Distance / Time</h3><p>Adaptive mental SDT, knots, clock times and multi-leg problems.</p><span class="tag">Planning maths</span><span class="tag">CBAT ANT</span></a>
+  <a class="tile" href="planning.html"><h3>Planning Exercise</h3><p>Individual or group format, generated map scenarios, board questions on timings and rejected options, a curveball, then a worked debrief.</p><span class="tag">Planning exercise</span></a>
+  <a class="tile" href="command.html"><h3>Command Task &amp; Leaderless</h3><p>Hangar-style task card, 2-min survey, plank puzzle checked against the rules, a 90-second brief, a mid-task problem, then a self-check.</p><span class="tag">Command tasks</span><span class="tag">Leaderless exercise</span></a>
+  <a class="tile" href="board.html"><h3>Interview &amp; Discussion</h3><p>Part 1 and Part 2 questions, the official 2026 topics (NATO, Air Power, roles), Media Ops and filter-interview sets, discussion formats and a STAR story bank.</p><span class="tag">Interview</span><span class="tag">Discussion exercise</span></a>
+  <a class="tile" href="sdt.html"><h3>Speed / Distance / Time</h3><p>Adaptive mental SDT for planning-exercise timings.</p><span class="tag">Planning maths</span></a>
 </div>
 
-<h2>Aptitude (DAA / CBAT, mainly aircrew &amp; aptitude-based branches)</h2>
+<h2>2 · Defence Aptitude Assessment (DAA)</h2>
+<p class="muted">Not every route lists the DAA. For example, the Reserve Media Ops process does not (research/005).</p>
 <div class="grid">
-  <a class="tile" href="instruments.html"><h3>Instrument Comprehension</h3><p>Read attitude and heading, then pick the matching aircraft state.</p><span class="tag">CBAT</span></a>
-  <a class="tile" href="digits.html"><h3>Digit Recognition</h3><p>Memorise growing digit strings and answer under time pressure.</p><span class="tag">CBAT</span></a>
-  <a class="tile" href="vigilance.html"><h3>Vigilance</h3><p>9×9 star grid with row/column keying and yellow priority stars. Runs for up to 10 minutes.</p><span class="tag">CBAT</span></a>
-  <a class="tile" href="tracking.html"><h3>Sensory-Motor Tracking</h3><p>Keep a drifting dot on the crosshair. Keyboard or joystick.</p><span class="tag">CBAT SMA</span></a>
-  <a class="tile" href="bearings.html"><h3>Angles, Bearings &amp; Directions</h3><p>Estimate bearings, reciprocals and turns, and route-following.</p><span class="tag">CBAT</span></a>
-  <a class="tile" href="numerical.html"><h3>Numerical Ops &amp; Table Reading</h3><p>Rapid mental arithmetic, and fast table cross-referencing.</p><span class="tag">DAA</span><span class="tag">CBAT</span></a>
+  <a class="tile" href="daa.html"><h3>DAA simulator</h3><p>All 8 timed parts: verbal, numerical ×2, work rate, spatial ×2, electrical, mechanical. 128 questions, with a full mock or single-part practice.</p><span class="tag">DAA</span></a>
+  <a class="tile" href="numerical.html"><h3>Mental arithmetic drill</h3><p>Fast + − × ÷ without a calculator.</p><span class="tag">DAA numerical</span></a>
+</div>
+
+<h2>3 · CBAT (aircrew and aptitude-based branches only)</h2>
+<p class="muted">The CBAT is not taken for most ground branches. These remain for aircrew applicants.</p>
+<div class="grid">
+  <a class="tile" href="instruments.html"><h3>Instrument Comprehension</h3><p>Read attitude and heading.</p><span class="tag">CBAT</span></a>
+  <a class="tile" href="digits.html"><h3>Digit Recognition</h3><p>Memorise digit strings.</p><span class="tag">CBAT</span></a>
+  <a class="tile" href="vigilance.html"><h3>Vigilance</h3><p>9×9 star grid with row/column keying.</p><span class="tag">CBAT</span></a>
+  <a class="tile" href="tracking.html"><h3>Sensory-Motor Tracking</h3><p>Keyboard or joystick tracking.</p><span class="tag">CBAT</span></a>
+  <a class="tile" href="bearings.html"><h3>Angles, Bearings &amp; Directions</h3><p>Bearings, reciprocals, routes.</p><span class="tag">CBAT</span></a>
 </div>
 
 <div class="card" style="margin-top:20px"><h3>Your progress</h3><div id="prog"></div></div>
@@ -28,7 +37,7 @@
 <p class="disclaimer">OASC Prep is an independent training project, not affiliated with the RAF or MOD. Research and sources: see the <code>research/</code> folder.</p>
 <script src="common.js"></script>
 <script>
-const names = {planning:'Planning',board:'Interview/GD',sdt:'SDT',instruments:'Instruments',digits:'Digits',vigilance:'Vigilance',tracking:'Tracking',bearings:'Bearings',numerical:'Numerical'};
+const names = {planning:'Planning',command:'Command task',board:'Interview/Discussion',sdt:'SDT',daa:'DAA',numerical:'Numerical',instruments:'Instruments',digits:'Digits',vigilance:'Vigilance',tracking:'Tracking',bearings:'Bearings'};
 document.getElementById('prog').innerHTML = '<table class="hist"><tr><th>Exercise</th><th>Sessions</th><th>Best</th><th>Last accuracy</th></tr>' +
   Object.entries(names).map(([k,n])=>{ const h=OASC.history(k); return `<tr><td>${n}</td><td>${h.length}</td><td>${h.length?OASC.best(k):'–'}</td><td>${h.length&&h.at(-1).accuracy!=null?h.at(-1).accuracy+'%':'–'}</td></tr>`; }).join('') + '</table>';
 </script>
