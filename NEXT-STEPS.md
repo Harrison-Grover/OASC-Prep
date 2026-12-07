@@ -12,9 +12,19 @@ The official process (research/005 §3) is: Squadron info event → Remote Offic
 - `games/board.html`: question sets (Part 1, Part 2, official 2026 topics, Media Ops, filter interview) and discussion formats (3 × 5 min or 1 × 15 min).
 - `games/index.html`: board day first, then the DAA, then CBAT labelled aircrew-only.
 
+## Done after the route decision ✔
+- research/008: CUAS application drive (first-hand).
+- `board.html`: Remote Filter Interview full mock.
+- `planning.html`: brief taken away, recall question sheet, assigned presentation in group mode.
+
+## Still to build from research/008
+- Interview: a 25-min structured mock (Part 1 5 min, Part 2 20 min) with a "bring 5 current-affairs topics" step.
+- Command task: general rules, self-policing penalty, SMEAC brief option, 2IC and helicopter-view self-checks.
+- Discussion: the CUAS example topics; BARS 1–4 scale on self-checks.
+
 ## Research queue (next)
-1. Media Ops role knowledge: 7644 Sqn, Mobile News Teams, Defence communications. Add model-answer guidance to the Media Ops questions. Also the Reserve commitment.
-2. Remote Officer Filter Interview: format and typical questions.
+1. Media Ops role knowledge: 7644 Sqn, Mobile News Teams, Defence communications. Add model-answer guidance to the Media Ops questions. Also the Reserve commitment, and ROIT (Reserve initial officer training) for the filter questions on training.
+2. Remote Officer Filter Interview: confirm the current (2026) format with your squadron. research/008 has the 2022 list.
 3. The 9 CLM attributes and BARS anchors.
 4. NATO and Air Power fundamentals, current RAF operations and aircraft: a revision sheet at the level the booklet expects.
 5. Fitness: current 2.4 km PJFT times for your age and sex.

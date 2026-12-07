@@ -8,11 +8,12 @@
   <ol class="muted">
     <li><b>Study:</b> read the brief and work out your plan, using paper but no calculator.</li>
     <li><b>Plan:</b> type your plan in the fixed structure.</li>
+    <li><b>Question sheet:</b> the brief is taken away, and you answer recall questions from your notes in 5 minutes. This is reported by CUAS candidates (research/008).</li>
     <li><b>Timings check:</b> answer the board's timing questions. These are auto-marked.</li>
     <li><b>Curveball:</b> the situation changes, and you have 2 minutes to re-plan.</li>
     <li><b>Debrief:</b> see the worked best solution and score yourself against the checklist.</li>
   </ol>
-  <div class="row"><label>Format <select id="mode"><option value="ind" selected>Individual: 20 min study, then about 10 min of board questions</option><option value="grp">Group: 15 min study, 20 min syndicate discussion (with friends), then questions</option><option value="hard">Hard: 10 min study</option></select></label><button id="go">Generate scenario</button></div>
+  <div class="row"><label>Format <select id="mode"><option value="ind" selected>Individual: 20 min study, 5 min question sheet, then board questions</option><option value="grp">Group: 20 min study, 5 min question sheet, about 25 min syndicate discussion (with friends), then present and answer questions</option><option value="hard">Hard: 10 min study</option></select></label><button id="go">Generate scenario</button></div>
   <p class="muted">Formats as reported by How2Become (research/007 §2) <i>[COMMERCIAL]</i>. In the group version, assessors watch the 20-minute leaderless discussion for influence, judgement, involvement, co-operation and numeracy. Print the brief or share your screen with friends.</p>
   <h3>Recent sessions</h3><div id="hist"></div>
 </div>
@@ -38,6 +39,7 @@ OASC.mount({
   <p>Assessors reportedly look at analysis, objective-setting, resource allocation, and risk and contingency handling. Scenarios here are original and generated. They are not RAF exercises.</p>
   <p>The plan structure (aim → priorities → constraints → options → plan → contingencies) is a training heuristic <i>[UNVERIFIED]</i>. It is close to the "aim, resources, plan, checkpoints" briefing structure recommended for the RN AIB <i>[COMMERCIAL]</i>.</p>`,
   sources: [
+    'research/008 §2.4: CUAS Application Drive: brief removed, 5-min question sheet, group discussion, board assigns presentation parts; note template [FIRST-HAND]',
     'research/003 §B: Air Cadet Central forum 2017; Student Room [FIRST-HAND]; Wikipedia; how2become 2024; jobtestprep 2026 [COMMERCIAL]',
     'research/001 §2: the official 2023 boarding info lists a planning exercise on the board day [OFFICIAL via summary]'
   ]
@@ -138,21 +140,57 @@ $('go').onclick=()=>{
   S=makeScenario(); SOL=solve(S);
   $('setup').hidden=true; $('play').hidden=false; drawMap(S); $('brief').innerHTML=briefHTML(S);
   phase('1–2 Study & plan');
-  $('stage').innerHTML = `<h3>Your plan</h3><p class="muted">Use the structure: <b>Aim · Priorities · Constraints · Options (with timings) · Chosen plan · Contingencies</b></p>
-  <textarea id="plan">Aim:\nPriorities:\nConstraints:\nOptions (with timings):\nChosen plan:\nContingencies:\n</textarea><p><button id="sub">Submit plan to the board</button></p>`;
+  $('stage').innerHTML = `<h3>Study, take notes and plan</h3>
+  <p class="warn"><b>The information sheet will be taken away when you submit.</b> You keep the map and your notes, as reported at OASC (research/008 §2.4) <i>[FIRST-HAND]</i>. Write down everything you will need.</p>
+  <p class="muted">Note template (research/008): <b>Tasks · People · Transport &amp; speeds · Equipment · Hazards · Legs &amp; distances</b>. Then plan: <b>Aim · Priorities · Options (with timings) · Chosen plan · Contingencies</b>.</p>
+  <textarea id="notes" style="min-height:120px">Tasks:\nPeople:\nTransport & speeds:\nEquipment:\nHazards:\nLegs & distances:\n</textarea>
+  <textarea id="plan">Aim:\nPriorities:\nOptions (with timings):\nChosen plan:\nContingencies:\n</textarea><p><button id="sub">Hand in the information sheet</button></p>`;
   const mode = $('mode').value; window._mode = mode;
-  const study = {ind:1200, grp:900, hard:600}[mode];
+  const study = {ind:1200, grp:1200, hard:600}[mode];
   timer = OASC.countdown(study, s=>$('t').textContent=OASC.fmtTime(s), ()=>$('sub').click());
-  $('sub').onclick = () => { timer.stop(); window._plan=$('plan').value; mode==='grp' ? groupPhase() : timings(); };
+  $('sub').onclick = () => { timer.stop(); window._plan=$('plan').value; window._notes=$('notes').value; recall(() => mode==='grp' ? groupPhase() : timings()); };
 };
+// ---------- recall sheet: brief removed, ~5 min written questions (research/008 §2.4) ----------
+function recall(next){
+  phase('2 Question sheet (brief collected)');
+  $('brief').innerHTML = `<div class="card"><p class="warn"><b>Information sheet collected.</b></p><p class="muted">You have the map and your own notes only.</p><details class="info"><summary>Your notes</summary><pre style="white-space:pre-wrap">${(window._notes||'').replace(/</g,'&lt;')}</pre></details></div>`;
+  const B=S.th.base, [p0,p1,p2]=S.names, [lr,qb,ft]=S.vehicles;
+  const RQ = shuffle([
+    {q:`What was the Land Rover's speed (km/h)?`, a:lr.v, tol:0},
+    {q:`What was the quad bike's speed (km/h)?`, a:qb.v, tol:0},
+    {q:`What was the walking speed (km/h)?`, a:ft.v, tol:0},
+    {q:`How many people were in your party?`, a:S.people, tol:0},
+    {q:`How many people can the quad bike carry?`, a:qb.seats, tol:0},
+    {q:`What was the deadline for task 1 (hhmm)?`, a:+clock(S.t1Dead).replace(':',''), tol:0, clock:true},
+    {q:`What was the deadline for task 2 (hhmm)?`, a:+clock(S.t2Dead).replace(':',''), tol:0, clock:true},
+    {q:`What was the start time (hhmm)?`, a:+clock(S.start).replace(':',''), tol:0, clock:true},
+    {q:`How far is ${B} to ${p2} (km)?`, a:S.dist(B,p2), tol:0},
+    {q:`How far is ${B} to ${p0} by road (km)?`, a:S.dist(B,p0), tol:0}
+  ]).slice(0,6);
+  $('stage').innerHTML = `<h3>Question sheet: 5 minutes</h3><p class="muted">These test whether you pulled out the key information. Answer from your notes.</p>
+  ${RQ.map((x,i)=>`<p>${x.q} <input id="rq${i}" type="text" inputmode="numeric" style="width:100px"></p>`).join('')}<button id="rqsub">Hand in</button><div id="rqres"></div>`;
+  timer = OASC.countdown(300, s=>$('t').textContent=OASC.fmtTime(s), ()=>$('rqsub').click());
+  $('rqsub').onclick = () => { timer.stop(); $('rqsub').disabled=true;
+    const res = RQ.map((x,i)=>{ const v=parseFloat(($('rq'+i).value||'').replace(':','')); return {x, ok: !isNaN(v) && v===x.a, v}; });
+    window._recall = res.filter(r=>r.ok).length + '/' + RQ.length;
+    $('rqres').innerHTML = `<div class="card"><p><b>Recall: ${window._recall}</b></p>${res.map(r=>`<p class="${r.ok?'good':'bad'}">${r.ok?'✔':'✘'} ${r.x.q} Answer: ${r.x.clock?String(r.x.a).padStart(4,'0'):r.x.a}</p>`).join('')}<button id="rqnext">Continue</button></div>`;
+    $('rqnext').onclick = next; };
+}
 function groupPhase(){
-  phase('2b Syndicate discussion (no chair)');
-  $('stage').innerHTML = `<h3>Group discussion: 20 minutes</h3><p>Agree one plan as a syndicate. Nobody is in charge. Reported assessed qualities: <b>influence, perception, comprehension, judgement, involvement, co-operation, numeracy</b> <i>[COMMERCIAL: How2Become]</i>.</p>
-  <ul class="muted"><li>Put your numbers on the table early and invite others to check them.</li><li>Use names when you build on a point. Bring in quieter members.</li><li>Keep track of time out loud ("10 minutes left, can we agree task 1?").</li><li>Expect a problem to be introduced part-way through.</li></ul>
+  phase('3 Syndicate discussion (no chair)');
+  $('stage').innerHTML = `<h3>Group discussion: about 25 minutes</h3><p>Agree one plan as a syndicate. Nobody is in charge. Afterwards <b>the board picks who presents each part</b>, so everyone must know the whole plan (research/008 §2.4) <i>[FIRST-HAND]</i>. Reported assessed qualities: <b>influence, perception, comprehension, judgement, involvement, co-operation, numeracy</b> <i>[COMMERCIAL: How2Become]</i>. Timings vary between sources: How2Become reports 20 min.</p>
+  <ul class="muted"><li>Put your numbers on the table early and invite others to check them.</li><li>If you have no plan yourself, help lead: draw out others' ideas and combine them.</li><li>Use names when you build on a point. Bring in quieter members.</li><li>Keep track of time out loud. Keep the last 5 minutes for running through the plan so everyone can present any part.</li><li>Expect a problem to be introduced part-way through.</li></ul>
   <p id="inj" class="warn"></p><button id="gdone">Discussion finished</button>`;
-  setTimeout(()=>{ const el=$('inj'); if (el) el.textContent = 'INJECT: ' + curveball(S); }, 10*60*1000);
-  timer = OASC.countdown(1200, s=>$('t').textContent=OASC.fmtTime(s), ()=>$('gdone').click());
-  $('gdone').onclick = () => { timer.stop(); timings(); };
+  setTimeout(()=>{ const el=$('inj'); if (el) el.textContent = 'INJECT: ' + curveball(S); }, 12*60*1000);
+  timer = OASC.countdown(1500, s=>$('t').textContent=OASC.fmtTime(s), ()=>$('gdone').click());
+  $('gdone').onclick = () => { timer.stop(); present(); };
+}
+function present(){
+  phase('4 Present to the board');
+  const part = pick(['the aim and priorities','how task 1 is achieved, with timings','how task 2 is achieved, with timings','the contingencies','why the rejected options were rejected']);
+  $('stage').innerHTML = `<h3>Board: "You. Talk me through ${part}."</h3><p class="muted">Say it out loud in about 90 seconds. You don't choose your part.</p><button id="pdone">Done</button>`;
+  timer = OASC.countdown(90, s=>$('t').textContent=OASC.fmtTime(s), ()=>$('pdone').click());
+  $('pdone').onclick = () => { timer.stop(); timings(); };
 }
 function timings(){
   phase('3 Board questions: timings and rejected options');
@@ -174,6 +212,7 @@ function curve(){
   $('cbsub').onclick = () => { timer.stop(); window._cbans=$('cbans').value; debrief(); };
 }
 function debrief(){
+  $('brief').innerHTML = '<p class="good"><b>Information sheet returned for the debrief.</b></p>' + briefHTML(S);
   phase('5 Debrief'); $('t').textContent='–';
   const tOK = window._timing.filter(Boolean).length;
   const checks = ['Stated a clear aim','Prioritised (life and safety first, then deadlines)','Identified the key constraints (road-only vehicle, deadlines, seats)','Compared at least two options with timings',

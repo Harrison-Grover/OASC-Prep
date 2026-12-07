@@ -16,7 +16,8 @@
     <label>Discussion format <select id="gdfmt"><option value="3">3 topics × 5 min</option><option value="1">1 topic × 15 min</option></select></label>
   </div>
   <div class="row" style="margin-top:10px">
-    <button id="iv">Interview question drill</button>
+    <button id="fil">Remote Filter Interview: full mock</button>
+    <button id="iv" class="secondary">Interview question drill</button>
     <button id="gd" class="secondary">Group discussion topic</button>
     <button id="sb" class="secondary">My STAR story bank</button>
   </div>
@@ -29,10 +30,11 @@
 <script>
 OASC.mount({
   title: 'Interview & Group Discussion',
-  about: `<p><b>Official (RAF OASC booklet 04/26):</b> the interview also covers further training for the role, specialisation, what the role involves and how it relates to military operations, NATO, the RAF roles, Air Power and wider current affairs, "at the level of detail that will be expected".</p><p><b>Interview:</b> about 30–45 min with two officers. It covers past achievements, motivation, knowledge of the RAF and your branch, and current affairs. Expect pushback. The filter interview includes a mandatory question about taking life. Prep sites recommend STAR answers.</p>
+  about: `<p><b>Official (RAF OASC booklet 04/26):</b> the interview also covers further training for the role, specialisation, what the role involves and how it relates to military operations, NATO, the RAF roles, Air Power and wider current affairs, "at the level of detail that will be expected".</p><p><b>Interview:</b> 25 min since April 2023: Part 1 (5 min) on achievements, Part 2 (20 min) on motivation, training, role, RAF, Air Power, NATO and current affairs. Bring 5 or more current-affairs topics, and the interviewer picks one to discuss (research/008, [FIRST-HAND]). Commercial sites quote 30–45 min (research/007). It covers past achievements, motivation, knowledge of the RAF and your branch, and current affairs. Expect pushback. The filter interview includes a mandatory question about taking life. Prep sites recommend STAR answers.</p>
   <p><b>Group discussion:</b> a syndicate of about 4–8 discusses general or controversial topics for about 5 min each. Assessors look at communication, listening, influence and teamwork. Research shows speaking time drives perceived leadership. But assessors are warned against rewarding domination, so practise <i>visible, useful</i> contributions.</p>`,
   sources: [
     'research/005 §2: RAF OASC/MIOT booklet 04/26 interview topics [OFFICIAL]; research/005 §3: Media Ops role page [OFFICIAL]',
+    'research/008 §1–2: CUAS Application Drive: filter interview question list and time limits, retake rule, eye contact; 25-min OASC interview [FIRST-HAND]',
     'research/003 §A, §D: question and topic lists (jobtestprep 2026; how2become 2020/2024; Halldale 2022) [COMMERCIAL]',
     'MacLaren et al. (2020) Leadership Quarterly 31(5) 101409, "babble hypothesis" [ACADEMIC]',
     'Arthur et al. (2003) Personnel Psychology 56(1): assessment-centre dimensions [ACADEMIC]'
@@ -99,6 +101,98 @@ const store = { get:()=>JSON.parse(localStorage.getItem('oascprep.stars')||'[]')
 let timer;
 const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"}[c]));
 const show = h => { $('setup').hidden=true; $('stage').hidden=false; $('stage').innerHTML=h + '<p><button class="secondary" onclick="location.reload()">Back</button></p>'; };
+
+
+// ---------- Remote Filter Interview mock (research/008 §1) ----------
+// Question set and time limits as curated by CUAS candidates (May 2021, confirmed June 2022) [FIRST-HAND]; wording paraphrased.
+const FIL = {
+  p1: [
+    ['In your own words, tell us about yourself.', 60],
+    ['Over the last 5 years, in education or employment, what positions of responsibility have you held? Expand on the most significant one and the impact you had.', 90],
+    ['Over the last 5 years, what experience of working in teams have you had? Expand on the most significant one and the difference you made.', 90],
+    ['What are your most significant current spare-time activities?', 60],
+    ['Across your whole life, what community, volunteer or charity involvement have you had?', 60],
+    ['Across your whole life, is there anything significant we might have missed in getting a good picture of you?', 60]
+  ],
+  p2: [
+    ['Why do you want to serve in the RAF in the role you are applying for?', 60],
+    ['What will be the main challenges of serving in the RAF in this role?', 60],
+    ['What initial training will you undertake, and what are its key elements?', 60],
+    ['What further specialist training will you undertake, and what are its key elements?', 60],
+    ['Rank aside, how would you like your career to develop?', 60, 'optional'],
+    ['Height is one of the key characteristics of Air Power. Explain why it is significant, with examples.', 60],
+    ['Control of the air is one of the fundamental roles of Air Power. Explain what it means and which aircraft the RAF uses in this role.', 60],
+    ['Explain how NATO has developed over the years, then describe some operations it is currently involved in.', 90],
+    ['Choose a current affairs topic from the last 12 months, UK or international. Give the background, then explain how you would like it to develop.', 90]
+  ],
+  lethal: ['The RAF is a military organisation involved in the application of lethal force. Are you prepared to apply, directly or indirectly, the required lethal force?', 10]
+};
+const READ_S = 15; // preparation time before recording is not documented [UNVERIFIED]; 15 s used here
+$('fil').onclick = async () => {
+  // Build the question list: Part 1 in order; Part 2 with the lethal-force question at a varying position and the career question sometimes left out (both reported by candidates)
+  const p2 = FIL.p2.filter(q => q[2] !== 'optional' || Math.random() < 0.6);
+  p2.splice(OASC.rint(3, p2.length), 0, FIL.lethal);
+  const qs = [...FIL.p1.map(q => ({ part: 1, t: q[0], lim: q[1] })), ...p2.map(q => ({ part: 2, t: q[0], lim: q[1] }))];
+  show(`<h3>Remote Filter Interview: mock</h3>
+  <p>${qs.length} questions in two parts. <b>Part 1</b> is about you, over the last 5 years. <b>Part 2</b> covers your motivation, training, the RAF, Air Power, NATO and current affairs. Each answer has a time limit of 10–90 seconds.</p>
+  <ul class="muted">
+    <li>In the real interview you get <b>two attempts per question, but the second attempt stands</b>. Discarding it leaves the interview incomplete. This mock follows those rules.</li>
+    <li><b>Eye contact is monitored.</b> Look at the camera, and don't read from notes.</li>
+    <li>Prepare <b>key points</b>, not scripts. A natural delivery matters.</li>
+    <li>The real interview uses a partner company's portal with a 7-day window. Allow an hour, somewhere quiet.</li>
+  </ul>
+  <p class="muted">Source: research/008 §1 (CUAS candidates' list, confirmed 2022) <i>[FIRST-HAND]</i>. The order and exact questions vary between candidates. The ${READ_S}-second reading time before recording is <i>[UNVERIFIED]</i>.</p>
+  <label><input type="checkbox" id="cam" checked> Use my camera and microphone to record my answers (stays in this browser; nothing is uploaded)</label>
+  <p><button id="filgo">Start</button></p>`);
+  $('filgo').onclick = () => runFilter(qs, $('cam').checked);
+};
+async function runFilter(qs, useCam) {
+  let stream = null, rec = null, chunks = [];
+  if (useCam) { try { stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true }); } catch (e) { stream = null; } }
+  const out = [];
+  let i = 0;
+  const box = h => { $('stage').innerHTML = h; };
+  const startRec = () => { if (!stream || !window.MediaRecorder) return; chunks = []; rec = new MediaRecorder(stream); rec.ondataavailable = e => chunks.push(e.data); rec.start(); };
+  const stopRec = () => new Promise(res => { if (!rec || rec.state === 'inactive') return res(null); rec.onstop = () => res(URL.createObjectURL(new Blob(chunks, { type: rec.mimeType || 'video/webm' }))); rec.stop(); });
+  const preview = () => stream ? `<video id="pv" autoplay muted playsinline style="width:220px;border-radius:8px;transform:scaleX(-1);float:right;margin-left:12px"></video>` : '';
+  const attach = () => { const v = document.getElementById('pv'); if (v && stream) v.srcObject = stream; };
+  function ask(attempt) {
+    const q = qs[i];
+    box(`${preview()}<div class="hud"><span>Part <b>${q.part}</b></span><span>Question <b>${i + 1}/${qs.length}</b></span><span>Attempt <b>${attempt}</b> of 2</span><span id="st">Reading</span><span>Time <b id="t">${OASC.fmtTime(READ_S)}</b></span></div>
+      <p class="big" style="font-size:1.35rem">${q.t}</p><p class="muted">Answer limit: <b>${q.lim} s</b>. Look at the camera.</p><div id="ctl"></div><div style="clear:both"></div>`);
+    attach();
+    timer = OASC.countdown(READ_S, s => $('t').textContent = OASC.fmtTime(s), () => {
+      $('st').innerHTML = '<b class="bad">● RECORDING</b>'; startRec();
+      $('ctl').innerHTML = '<button id="stop">Finish answer</button>';
+      timer = OASC.countdown(q.lim, s => $('t').textContent = OASC.fmtTime(s), done);
+      $('stop').onclick = () => { timer.stop(); done(); };
+    });
+    async function done() {
+      const url = await stopRec();
+      if (attempt === 1) {
+        $('st').textContent = 'Recorded';
+        $('ctl').innerHTML = `${url ? `<video src="${url}" controls style="width:260px;display:block;margin:8px 0"></video>` : ''}
+          <p class="muted">Keep this answer, or retake it. <b>If you retake, the second attempt stands</b>, even if it is worse.</p>
+          <button id="keep">Keep and continue</button> <button id="retake" class="secondary">Retake (final)</button>`;
+        $('keep').onclick = () => { out.push({ q, url, attempts: 1 }); next(); };
+        $('retake').onclick = () => ask(2);
+      } else { out.push({ q, url, attempts: 2 }); next(); }
+    }
+  }
+  function next() { i++; if (i < qs.length) ask(1); else finish(); }
+  function finish() {
+    if (stream) stream.getTracks().forEach(t => t.stop());
+    const retakes = out.filter(o => o.attempts === 2).length;
+    const checks = ['I looked at the camera rather than at notes', 'Part 1 answers gave a specific example and MY impact', 'I used most of each time limit without being cut off', 'I answered the lethal-force question with a clear "Yes"', 'My training answers named the real courses for my route (e.g. ROIT for Reserves)', 'I gave Air Power and NATO facts with examples and aircraft', 'My current affairs answer had background AND how I want it to develop', 'My delivery sounded natural, not recited'];
+    box(`<h3>Filter interview complete</h3><p>${out.length} answers, with ${retakes} retake${retakes === 1 ? '' : 's'} used.</p>
+      ${out.map((o, k) => `<details class="info"><summary>Q${k + 1} (Part ${o.q.part}, ${o.q.lim}s${o.attempts === 2 ? ', retake' : ''}): ${o.q.t.slice(0, 70)}…</summary>${o.url ? `<video src="${o.url}" controls style="width:320px"></video>` : '<p class="muted">No recording.</p>'}</details>`).join('')}
+      <h3>Self-check: watch your recordings back</h3>${checks.map(c => `<label style="display:block"><input type="checkbox" class="ck"> ${c}</label>`).join('')}
+      <p class="muted">Recordings are held only in this tab and are lost when you leave the page.</p>
+      <button id="fsave">Save result</button> <button class="secondary" onclick="location.reload()">Back</button>`);
+    $('fsave').onclick = () => { const n = [...document.querySelectorAll('.ck')].filter(c => c.checked).length; OASC.record('board', { score: n, detail: { mode: 'Filter mock', item: `${out.length} Qs, ${retakes} retakes`, max: checks.length } }); location.reload(); };
+  }
+  ask(1);
+}
 
 $('iv').onclick = () => {
   const set = $('qset').value; const [q,comp,src] = pick(Q.filter(x => set==='ALL' || x[3]===set));
