@@ -1,9 +1,9 @@
 # Next steps (updated 2026-12-07, second session)
 
-## Decision for Harrison first (still open)
-**Which route are you taking?**
-- **Reserve Media Operations Officer.** You must currently work or study as a journalist or PR practitioner, and have a portfolio. No DAA is listed. See research/005 §3.
-- **Regular People Operations Officer, then the Media career pathway.** The DAA is likely. Confirm this with your AFCO.
+## Route: DECIDED (2026-12-07) — Reserve Media Operations Officer
+The official process (research/005 §3) is: Squadron info event → Remote Officer Filter Interview → Health → Fitness → OASC → Acceptance → Training. **No DAA is listed**, so the DAA simulator is now low priority.
+
+**Priority order:** (1) filter interview and Media Ops role knowledge, (2) portfolio talk-through, (3) OASC board day (planning, command tasks, interview, discussion), (4) fitness.
 
 ## Done this session ✔
 - `games/daa.html`: DAA simulator. All 8 parts, 128 questions, majority timings from research/006. Full mock, Back/Next, palette, flags, review, auto-submit, results with explanations. Stress-tested on 1,920 generated questions: no errors, no duplicate options.
@@ -13,8 +13,9 @@
 - `games/index.html`: board day first, then the DAA, then CBAT labelled aircrew-only.
 
 ## Research queue (next)
-1. The 9 CLM attributes and the BARS anchors (research/005 §2), to turn the self-checks into BARS-style ratings.
-2. Media Ops role knowledge: 7644 Sqn, Mobile News Teams, Defence communications. Add model-answer guidance to the Media Ops questions.
+1. Media Ops role knowledge: 7644 Sqn, Mobile News Teams, Defence communications. Add model-answer guidance to the Media Ops questions. Includes 7644 Sqn, Mobile News Teams and the Reserve commitment.
+2. Remote Officer Filter Interview: format and typical questions.
+3. The 9 CLM attributes and BARS anchors.
 3. NATO and Air Power fundamentals, current RAF operations and aircraft: a revision sheet at the level the booklet expects.
 4. Fitness: current 2.4 km PJFT times for your age and sex.
 5. Ask your AFCO or squadron for the **current OASC notes for guidance** and the **DAA familiarisation link**. Neither is online any more.
