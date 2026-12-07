@@ -11,5 +11,6 @@ Every piece of research is saved here as `NNN-short-title.md`, numbered in the o
 | 005 | [`005-official-2026-oasc-booklet-and-media-ops-route.md`](005-official-2026-oasc-booklet-and-media-ops-route.md) | Official Apr 2026 OASC/MIOT booklet; Media Ops Officer = Reserves route; site 403s |
 | 006 | [`006-daa-section-formats.md`](006-daa-section-formats.md) | DAA: each of the 8 parts in detail (format, counts, timings) |
 | 007 | [`007-oasc-exercise-formats-current.md`](007-oasc-exercise-formats-current.md) | OASC board exercises: current formats in detail |
+| 008 | [`008-cuas-application-drive.md`](008-cuas-application-drive.md) | CUAS application drive (first-hand): filter Q list + timings, 96-mark BARS scoring, 25-min interview, planning recall sheet, command-task rules |
 
 Primary source files are kept in [`sources/`](sources/).
