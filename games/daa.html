@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="common.css">
+<style>
+table.tr{border-collapse:collapse;margin:10px auto;font-variant-numeric:tabular-nums;font-size:.92rem}table.tr td,table.tr th{border:1px solid var(--line);padding:4px 8px;text-align:center}table.tr th{background:var(--panel2);color:var(--warn)}
+#opts{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:14px}
+#opts button{background:var(--panel2);color:var(--text);border:2px solid var(--line);text-align:left;font-weight:500;display:flex;gap:10px;align-items:center;min-height:52px}
+#opts button.sel{border-color:var(--accent);background:#14304f}
+#opts button.correct{border-color:var(--good)} #opts button.wrong{border-color:var(--bad)}
+#opts .lt{font-weight:700;color:var(--accent);min-width:18px}
+#opts button span+span{font-size:1.15rem;letter-spacing:.05em}
+#pal{display:flex;flex-wrap:wrap;gap:4px;margin-top:12px}
+#pal button{width:34px;height:30px;padding:0;font-size:.8rem;background:var(--panel2);color:var(--muted);border:1px solid var(--line)}
+#pal button.ans{background:#14304f;color:var(--text)} #pal button.cur{outline:2px solid var(--accent)} #pal button.flag{border-color:var(--warn)}
+.partlist label{display:block;margin:4px 0}
+#stem{min-height:120px}
+#stem svg{max-width:100%}
+</style></head>
+<body><main>
+<div class="card" id="setup">
+  <h2>DAA simulator</h2>
+  <p>A practice version of the <b>Defence Aptitude Assessment</b>: 8 timed parts with 128 questions in total. There is no calculator; use pencil and paper. You can move Back and Next within a part. When a part's time runs out it is submitted automatically.</p>
+  <div class="row">
+    <button id="full">Full mock (all 8 parts, ~69 min)</button>
+    <label><input type="checkbox" id="untimed"> Untimed practice (shows answers as you go)</label>
+  </div>
+  <h3>Or practise one part</h3>
+  <div class="partlist" id="parts"></div>
+  <h3>Recent sessions</h3><div id="hist"></div>
+</div>
+<div class="card" id="intro" hidden></div>
+<div class="card" id="play" hidden>
+  <div class="hud"><span><b id="pname"></b></span><span>Question <b id="qn"></b></span><span>Time <b id="t"></b></span></div>
+  <div id="stem"></div>
+  <div id="opts"></div>
+  <p id="why" class="muted"></p>
+  <div class="row" style="margin-top:12px"><button class="secondary" id="back">◀ Back</button><button class="secondary" id="flag">⚑ Flag</button><button id="next">Next ▶</button><span style="flex:1"></span><button class="secondary" id="review">Review &amp; submit part</button></div>
+  <div id="pal"></div>
+</div>
+<div class="card" id="summary" hidden></div>
+<div class="card" id="done" hidden></div>
+</main>
+<script src="common.js"></script>
+<script src="daa-gen.js"></script>
+<script>
+OASC.mount({
+  title: 'DAA simulator',
+  about: `<p>Built to match published descriptions of the DAA:</p>
+  <ul>
+    <li>Verbal 20q/15m, Numerical 1 12q/4m, Numerical 2 15q/11m, Work Rate 20q/4m, Spatial 1 10q/4m, Spatial 2 10q/3m, Electrical 22q/15m, Mechanical 19q/13m.</li>
+    <li>Five options per question (Mechanical usually three).</li>
+    <li>No calculator; pencil and paper allowed. Back/Next within a part.</li>
+  </ul>
+  <p>Where sources disagree, each part shows the alternative figures on its intro screen. All questions are generated originals in the described formats. They are not official items.</p>
+  <p><b>Important:</b> the RAF publishes no pass marks; they are set per role. This tool reports your raw score per part. Who sits the DAA also varies by route (e.g. the Reserve Media Ops process lists no aptitude test; research/005).</p>`,
+  sources: [
+    'research/006: DAA section formats (JobTestPrep Aug 2026; daapractice; PracticeTestGeeks Nov 2026; GameAssessmentPrep; CogniPrep; How2Become; MilitaryAptitudeTests Oct 2026) [COMMERCIAL]',
+    'research/005: official RAF role pages showing which routes list an aptitude test [OFFICIAL]',
+    'research/002 §3: Hausknecht et al. 2007, practice effects ≈ 0.26 SD [ACADEMIC]'
+  ]
+});
+const $ = id => document.getElementById(id);
+const P = DAAGen.PARTS, LET = 'ABCDE';
+$('parts').innerHTML = P.map((p, i) => `<label><button class="secondary" data-p="${i}" style="min-width:250px;text-align:left">${i + 1}. ${p.name}</button> <span class="muted">${p.q} questions · ${p.min} min</span></label>`).join('');
+OASC.historyTable('daa', $('hist'), r => `${r.detail.label}: ${r.score}/${r.detail.max} (${r.accuracy}%)${r.detail.parts ? ' · ' + r.detail.parts : ''}`);
+
+let queue = [], results = [], untimed = false;
+let part, items, answers, flags, cur, timer, label;
+document.querySelectorAll('[data-p]').forEach(b => b.onclick = () => start([+b.dataset.p], P[+b.dataset.p].name));
+$('full').onclick = () => start(P.map((_, i) => i), 'Full mock');
+
+function start(idxs, lbl) { untimed = $('untimed').checked; queue = [...idxs]; results = []; label = lbl; $('setup').hidden = true; nextPart(); }
+function nextPart() {
+  if (!queue.length) return finishAll();
+  part = P[queue.shift()];
+  $('intro').hidden = false; $('play').hidden = true; $('summary').hidden = true;
+  $('intro').innerHTML = `<h2>${part.name}</h2><p><b>${part.q} questions · ${untimed ? 'untimed' : part.min + ' minutes'}</b></p><p class="muted">${part.alt}</p><p>Answer every question. No penalty for wrong answers has been published, so a guess costs nothing.</p><button id="begin">Start ${part.name}</button>`;
+  $('begin').onclick = begin;
+}
+function begin() {
+  items = part.gen(); answers = Array(items.length).fill(null); flags = Array(items.length).fill(false); cur = 0;
+  $('intro').hidden = true; $('play').hidden = false; $('pname').textContent = part.name;
+  if (untimed) $('t').textContent = '–';
+  else timer = OASC.countdown(part.min * 60, s => { $('t').textContent = OASC.fmtTime(s); $('t').className = s < 60 ? 'bad' : ''; }, submitPart);
+  show();
+}
+function show() {
+  const it = items[cur];
+  $('qn').textContent = `${cur + 1} / ${items.length}`;
+  $('stem').innerHTML = it.stem; $('why').innerHTML = '';
+  $('opts').innerHTML = it.options.map((o, i) => `<button data-i="${i}" class="${answers[cur] === i ? 'sel' : ''}"><span class="lt">${LET[i]}</span><span>${o}</span></button>`).join('');
+  $('opts').querySelectorAll('button').forEach(b => b.onclick = () => choose(+b.dataset.i));
+  if (untimed && answers[cur] !== null) reveal();
+  $('flag').textContent = flags[cur] ? '⚑ Unflag' : '⚑ Flag';
+  $('back').disabled = cur === 0;
+  $('pal').innerHTML = items.map((_, i) => `<button class="${answers[i] !== null ? 'ans' : ''} ${i === cur ? 'cur' : ''} ${flags[i] ? 'flag' : ''}" data-j="${i}">${i + 1}</button>`).join('');
+  $('pal').querySelectorAll('button').forEach(b => b.onclick = () => { cur = +b.dataset.j; show(); });
+}
+function choose(i) {
+  if (untimed && answers[cur] !== null) return;
+  answers[cur] = i; show();
+}
+function reveal() {
+  const it = items[cur], bs = $('opts').querySelectorAll('button');
+  bs[it.answer].classList.add('correct'); if (answers[cur] !== it.answer) bs[answers[cur]].classList.add('wrong');
+  $('why').innerHTML = (answers[cur] === it.answer ? '<span class="good">✔ Correct.</span> ' : `<span class="bad">✘ Answer ${LET[it.answer]}.</span> `) + it.why;
+}
+$('next').onclick = () => { if (cur < items.length - 1) { cur++; show(); } else review(); };
+$('back').onclick = () => { if (cur > 0) { cur--; show(); } };
+$('flag').onclick = () => { flags[cur] = !flags[cur]; show(); };
+$('review').onclick = review;
+document.addEventListener('keydown', e => {
+  if ($('play').hidden) return;
+  const k = e.key.toUpperCase(); const i = LET.indexOf(k);
+  if (i >= 0 && i < items[cur].options.length && e.target.tagName !== 'INPUT') choose(i);
+  if (e.key === 'ArrowRight') $('next').click(); if (e.key === 'ArrowLeft') $('back').click();
+});
+function review() {
+  const un = answers.map((a, i) => a === null ? i + 1 : null).filter(Boolean), fl = flags.map((f, i) => f ? i + 1 : null).filter(Boolean);
+  $('play').hidden = true; $('summary').hidden = false;
+  $('summary').innerHTML = `<h3>${part.name}: review</h3><p>Answered ${answers.filter(a => a !== null).length}/${items.length}.</p>
+    ${un.length ? `<p class="warn">Unanswered: ${un.join(', ')}</p>` : ''}${fl.length ? `<p class="warn">Flagged: ${fl.join(', ')}</p>` : ''}
+    <div class="row"><button class="secondary" id="ret">Return to questions</button><button id="sub">Submit part</button></div>`;
+  $('ret').onclick = () => { $('summary').hidden = true; $('play').hidden = false; show(); };
+  $('sub').onclick = submitPart;
+}
+function submitPart() {
+  timer && timer.stop(); timer = null;
+  const score = items.reduce((s, it, i) => s + (answers[i] === it.answer ? 1 : 0), 0);
+  results.push({ name: part.name, id: part.id, score, max: items.length, items, answers });
+  $('play').hidden = true; $('summary').hidden = true;
+  nextPart();
+}
+function finishAll() {
+  const tot = results.reduce((s, r) => s + r.score, 0), max = results.reduce((s, r) => s + r.max, 0);
+  OASC.record('daa', { score: tot, accuracy: OASC.pct(tot, max), detail: { label: label + (untimed ? ' (untimed)' : ''), max, parts: results.length > 1 ? results.map(r => `${r.id} ${r.score}/${r.max}`).join(', ') : '' } });
+  $('intro').hidden = true; $('done').hidden = false;
+  $('done').innerHTML = `<h2>Results</h2><p class="big">${tot}/${max} (${OASC.pct(tot, max)}%)</p>
+  <table class="hist"><tr><th>Part</th><th>Score</th><th>%</th></tr>${results.map(r => `<tr><td>${r.name}</td><td>${r.score}/${r.max}</td><td>${OASC.pct(r.score, r.max)}%</td></tr>`).join('')}</table>
+  <p class="muted">No official pass marks are published; they are set per role. Use these scores to see which parts are weakest, then practise those parts on their own.</p>
+  <h3>Review mistakes</h3>${results.map((r, ri) => `<details class="info"><summary>${r.name}: ${r.max - r.score} wrong or blank</summary>${r.items.map((it, i) => r.answers[i] === it.answer ? '' : `<div class="card"><div>${it.stem}</div><p>Your answer: <b>${r.answers[i] === null ? 'blank' : LET[r.answers[i]]}</b>. Correct: <b>${LET[it.answer]}</b>: ${it.options[it.answer]}</p><p class="muted">${it.why}</p></div>`).join('')}</details>`).join('')}
+  <button onclick="location.reload()">Back to menu</button>`;
+}
+</script></body></html>
